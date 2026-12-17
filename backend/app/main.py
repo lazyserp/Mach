@@ -1,3 +1,5 @@
+from app.live_bridge import run_websocket_interview
+from fastapi import WebSocket
 from uuid import uuid4
 import asyncio
 
@@ -72,3 +74,7 @@ def get_interview_for_recruiter(interview_id: str):
     
     return record
 
+
+@app.websocket("/ws/interview/{interview_id}")
+async def interview_websocket(websocket: WebSocket, interview_id: str) -> None:
+    await run_websocket_interview(websocket,interview_id)
