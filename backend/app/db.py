@@ -1,0 +1,108 @@
+
+import sqlite3
+import uuid
+import json
+
+from datetime import datetime, timezone
+from typing import Literal
+from app.planner import InterviewPlan
+from app.config import settings
+
+
+def _get_connection():
+    conn = sqlite3.connect(settings.database_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db() -> None:
+    conn = _get_connection()
+    try:
+        conn.execute("""CREATE TABLE IF NOT EXISTS interviews (
+                        id TEXT PRIMARY KEY,
+                        mode TEXT NOT NULL DEFAULT 'practice' CHECK (mode IN ('practice', 'recruiter')),
+                        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
+                        candidate_name TEXT NOT NULL DEFAULT '',
+                        role_title TEXT NOT NULL,
+                        job_description TEXT NOT NULL,
+                        resume_text TEXT NOT NULL,
+                        plan_json TEXT NOT NULL,
+                        transcript_json TEXT NOT NULL DEFAULT '[]',
+                        answer_notes_json TEXT NOT NULL DEFAULT '[]',
+                        integrity_events_json TEXT NOT NULL DEFAULT '[]',
+                        scorecard_json TEXT ,
+                        created_at TEXT NOT NULL)""")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise 
+    finally:
+        conn.close()
+    
+def create_interview(job_description: str, resume_text: str, plan: InterviewPlan, mode: Literal["practice","recruiter"] = "practice",candidate_name: str = ""):
+    interview_id = uuid.uuid4().hex
+    created_at = datetime.now(timezone.utc).isoformat()
+
+    conn = _get_connection()
+
+    try:
+        conn.execute(""" INSERT INTO interviews(
+                         id,mode,candidate_name,role_title,job_description, resume_text, plan_json, created_at) VALUES (?, ?, ?, ? , ?, ?, ?, ?)"""
+                         ,(interview_id,mode,candidate_name,plan.role_title,job_description,resume_text,plan.model_dump_json(),created_at))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return interview_id
+
+
+def get_interview(interview_id: str) -> dict | None:
+    conn = _get_connection()
+    try:
+        row = conn.execute("SELECT * FROM interviews WHERE id = ?",(interview_id,)).fetchone()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    if not row:
+        return None
+    
+    return {
+        "id" : row["id"],
+        "mode" : row["mode"],
+        "status": row["status"],
+        "candidate_name": row["candidate_name"],
+        "role_title": row["role_title"],
+        "job_description": row["job_description"],
+        "resume_text": row["resume_text"],
+        "created_at": row["created_at"],
+        "plan": json.loads(row["plan_json"]),
+        "transcript": json.loads(row["transcript_json"]),
+        "answer_notes": json.loads(row["answer_notes_json"]),
+        "integrity_events": json.loads(row["integrity_events_json"]),  
+        "scorecard": json.loads(row["scorecard_json"]) if row["scorecard_json"] else None
+    }
+
+
+def save_interview_results(interview_id: str, status: Literal["pending","in_progress","completed"], transcript: list[dict], answer_notes: list[dict], integrity_events: list[dict] | None = None, scorecard: dict | None = None) -> None:
+    conn = _get_connection()
+
+    try:
+        conn.execute("""
+                        UPDATE interviews
+                        SET status = ?,
+                            transcript_json = ?,
+                            answer_notes_json = ?,
+                            integrity_events_json = ?,
+                            scorecard_json = ?
+                        WHERE id = ?""",(status,json.dumps(transcript),json.dumps(answer_notes), json.dumps(integrity_events or []), json.dumps(scorecard) if scorecard is not None else None, interview_id))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
