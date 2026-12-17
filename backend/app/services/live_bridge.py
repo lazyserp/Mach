@@ -6,10 +6,11 @@ from fastapi import WebSocket, WebSocketDisconnect
 from google import genai
 from google.genai import types
 
-from app import db
-from app.config import settings
-from app.interviewer import InterviewSession
-from app.planner import InterviewPlan
+from app.core.config import settings
+from app.db import database as db
+from app.schemas.interview import InterviewPlan
+from app.services.interviewer import InterviewSession
+from app.services.scorer import score_interview
 
 logger = logging.getLogger("mach.live_bridge")
 
@@ -111,7 +112,6 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     plan = InterviewPlan.model_validate(record["plan"])
     interview = InterviewSession(interview_id, plan)
 
-    # Mark interview in_progress in SQLite
     db.save_interview_results(
         interview_id=interview_id,
         status="in_progress",
@@ -288,12 +288,26 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
     finally:
+        scorecard = None
+        if interview.transcript:
+            try:
+                scorecard = await asyncio.to_thread(
+                    score_interview,
+                    plan,
+                    interview.transcript,
+                    interview.answer_notes,
+                    interview.integrity_events,
+                )
+            except Exception as exc:
+                logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)
+
         db.save_interview_results(
             interview_id=interview_id,
             status="completed",
             transcript=interview.transcript,
             answer_notes=interview.answer_notes,
             integrity_events=interview.integrity_events,
+            scorecard=scorecard,
         )
         await _safe_send_json(
             websocket,
@@ -301,6 +315,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                 "type": "interview_ended",
                 "interview_id": interview_id,
                 "closing_note": interview.closing_note,
+                "scorecard": scorecard if record["mode"] == "practice" else None,
             },
         )
         try:

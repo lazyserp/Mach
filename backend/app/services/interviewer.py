@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from app.planner import InterviewPlan, InterviewQuestion
+from app.schemas.interview import InterviewPlan, InterviewQuestion
 
 
 class InterviewSession:

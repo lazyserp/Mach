@@ -6,7 +6,8 @@ from dotenv import find_dotenv, load_dotenv
 
 load_dotenv(find_dotenv())
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
+# app/core/config.py -> parent(core) -> parent(app) -> parent(backend)
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,7 @@ class Settings:
         default_factory=lambda: tuple(
             origin.strip()
             for origin in os.getenv(
-                "CORS_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200"
+                "CORS_ORIGINS", "http://localhost:4200,http://localhost:5173,http://127.0.0.1:5173"
             ).split(",")
             if origin.strip()
         )
