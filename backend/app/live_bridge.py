@@ -1,7 +1,17 @@
+import asyncio
+import json
+import logging
+
+from fastapi import WebSocket, WebSocketDisconnect
+from google import genai
 from google.genai import types
 
+from app import db
 from app.config import settings
 from app.interviewer import InterviewSession
+from app.planner import InterviewPlan
+
+logger = logging.getLogger("mach.live_bridge")
 
 
 def build_live_tools() -> list[types.Tool]:
@@ -70,3 +80,230 @@ def build_live_config(interview: InterviewSession) -> types.LiveConnectConfig:
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
     )
+
+
+async def _safe_send_json(websocket: WebSocket, payload: dict) -> None:
+    try:
+        await websocket.send_json(payload)
+    except Exception:
+        pass
+
+
+async def _safe_send_bytes(websocket: WebSocket, data: bytes) -> None:
+    try:
+        await websocket.send_bytes(data)
+    except Exception:
+        pass
+
+
+async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> None:
+    record = db.get_interview(interview_id)
+    if not record:
+        await websocket.close(code=4404, reason="No Interview Found")
+        return
+
+    if not settings.gemini_api_key:
+        await websocket.close(code=1011, reason="Server missing GEMINI_API_KEY")
+        return
+
+    await websocket.accept()
+
+    plan = InterviewPlan.model_validate(record["plan"])
+    interview = InterviewSession(interview_id, plan)
+
+    # Mark interview in_progress in SQLite
+    db.save_interview_results(
+        interview_id=interview_id,
+        status="in_progress",
+        transcript=[],
+        answer_notes=[],
+        integrity_events=[],
+    )
+
+    mic_enabled = asyncio.Event()
+    mic_enabled.set()
+    stop_event = asyncio.Event()
+
+    async def browser_to_model(model_session) -> None:
+        try:
+            while not stop_event.is_set():
+                msg = await websocket.receive()
+                if msg["type"] == "websocket.disconnect":
+                    stop_event.set()
+                    return
+
+                if msg.get("bytes") and mic_enabled.is_set():
+                    await model_session.send_realtime_input(
+                        audio=types.Blob(data=msg["bytes"], mime_type="audio/pcm;rate=16000")
+                    )
+                elif msg.get("text"):
+                    event = json.loads(msg["text"])
+                    if event.get("type") == "end_call":
+                        interview.end_interview("Candidate ended the call")
+                        stop_event.set()
+                        return
+                    if event.get("type") == "integrity_event":
+                        interview.record_integrity_event(
+                            event.get("event", "unknown"),
+                            event.get("detail", ""),
+                        )
+        except WebSocketDisconnect:
+            stop_event.set()
+        except Exception as exc:
+            logger.exception("browser_to_model error: %s", exc)
+            stop_event.set()
+
+    async def handle_tool_calls(model_session, tool_call) -> None:
+        mic_enabled.clear()
+        try:
+            responses: list[types.FunctionResponse] = []
+            for fc in tool_call.function_calls:
+                args = fc.args or {}
+                if fc.name == "advance_question":
+                    result = interview.advance_question(args.get("answer_summary", ""))
+                    await _safe_send_json(
+                        websocket,
+                        {"type": "progress", "progress": interview.get_progress()},
+                    )
+                elif fc.name == "end_interview":
+                    result = interview.end_interview(args.get("closing_note", ""))
+                else:
+                    result = {"error": f"Unknown tool: {fc.name}"}
+
+                responses.append(
+                    types.FunctionResponse(
+                        id=fc.id,
+                        name=fc.name,
+                        response={"result": result},
+                    )
+                )
+
+            await model_session.send_tool_response(function_responses=responses)
+        finally:
+            mic_enabled.set()
+
+    async def model_to_browser(model_session) -> None:
+        candidate_buf: list[str] = []
+        mach_buf: list[str] = []
+
+        try:
+            while not stop_event.is_set():
+                async for response in model_session.receive():
+                    if response.tool_call:
+                        await handle_tool_calls(model_session, response.tool_call)
+                        if interview.is_finished:
+                            await asyncio.sleep(2.0)
+                            stop_event.set()
+                            return
+                        continue
+
+                    sc = response.server_content
+                    if not sc:
+                        continue
+
+                    if sc.interrupted:
+                        await _safe_send_json(websocket, {"type": "interrupted"})
+
+                    if sc.input_transcription and sc.input_transcription.text:
+                        candidate_buf.append(sc.input_transcription.text)
+
+                    if sc.output_transcription and sc.output_transcription.text:
+                        mach_buf.append(sc.output_transcription.text)
+
+                    if sc.model_turn:
+                        for part in sc.model_turn.parts:
+                            if part.inline_data and part.inline_data.data:
+                                await _safe_send_bytes(websocket, part.inline_data.data)
+
+                    if sc.turn_complete:
+                        if candidate_buf:
+                            cand_text = "".join(candidate_buf).strip()
+                            candidate_buf.clear()
+                            if cand_text:
+                                interview.record_turn("candidate", cand_text)
+                                await _safe_send_json(
+                                    websocket,
+                                    {
+                                        "type": "transcript",
+                                        "speaker": "candidate",
+                                        "text": cand_text,
+                                    },
+                                )
+
+                        if mach_buf:
+                            mach_text = "".join(mach_buf).strip()
+                            mach_buf.clear()
+                            if mach_text:
+                                interview.record_turn("mach", mach_text)
+                                await _safe_send_json(
+                                    websocket,
+                                    {
+                                        "type": "transcript",
+                                        "speaker": "mach",
+                                        "text": mach_text,
+                                    },
+                                )
+        except Exception as exc:
+            logger.exception("model_to_browser error: %s", exc)
+            stop_event.set()
+
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options={"api_version": "v1beta"},
+    )
+    config = build_live_config(interview)
+
+    try:
+        async with client.aio.live.connect(
+            model=settings.gemini_live_model,
+            config=config,
+        ) as model_session:
+            await _safe_send_json(
+                websocket,
+                {
+                    "type": "session_ready",
+                    "interview_id": interview_id,
+                    "role_title": plan.role_title,
+                    "progress": interview.get_progress(),
+                },
+            )
+
+            await model_session.send_client_content(
+                turns=types.Content(
+                    role="user",
+                    parts=[types.Part(text="Hi Mach, I am ready to begin the interview.")],
+                ),
+                turn_complete=True,
+            )
+
+            tasks = [
+                asyncio.create_task(browser_to_model(model_session)),
+                asyncio.create_task(model_to_browser(model_session)),
+            ]
+            try:
+                await stop_event.wait()
+            finally:
+                stop_event.set()
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+    finally:
+        db.save_interview_results(
+            interview_id=interview_id,
+            status="completed",
+            transcript=interview.transcript,
+            answer_notes=interview.answer_notes,
+            integrity_events=interview.integrity_events,
+        )
+        await _safe_send_json(
+            websocket,
+            {
+                "type": "interview_ended",
+                "interview_id": interview_id,
+                "closing_note": interview.closing_note,
+            },
+        )
+        try:
+            await websocket.close()
+        except Exception:
+            pass
