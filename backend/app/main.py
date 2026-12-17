@@ -1,10 +1,10 @@
+from uuid import uuid4
 import asyncio
 
-from typing import Literal
-from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi import HTTPException
 
 from app import db
 from app.config import settings
@@ -41,3 +41,34 @@ async def create_interview_endpoint(payload: CreateInterviewRequest):
             "ws_path": f"/ws/interview/{interview_id}",
             "plan": plan.model_dump(),
         }
+
+@app.get("/api/interviews/{interview_id}")
+def get_interview(interview_id: str):
+    record = db.get_interview(interview_id=interview_id)
+    if not record :
+        raise HTTPException(status_code=404,detail="Interview Not Found")
+    
+    response = {
+                    "id": interview_id,
+                    "mode": record["mode"],
+                    "status": record["status"],
+                    "candidate_name": record["candidate_name"],
+                    "role_title": record["role_title"],
+                    "created_at": record["created_at"],
+                    "total_questions": len(record["plan"]["questions"])
+                }
+    if record["mode"] == "practice":
+        response["transcript"] = record["transcript"]
+        response["scorecard"] = record["scorecard"]
+
+    return response
+
+
+@app.get("/api/recruiter/interviews/{interview_id}")
+def get_interview_for_recruiter(interview_id: str):
+    record = db.get_interview(interview_id=interview_id)
+    if not record :
+        raise HTTPException(status_code=404,detail="Interview Not Found")
+    
+    return record
+
