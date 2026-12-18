@@ -12,17 +12,13 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
 @dataclass(frozen=True)
 class Settings:
-    # OpenAI-compatible LLM (used for planning  e.g. NVIDIA NIM / Groq / OpenRouter)
-    llm_base_url: str = field(
-        default_factory=lambda: os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
-    )
-    llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))
-    llm_model: str = field(
-        default_factory=lambda: os.getenv("MODEL_NAME", "moonshotai/kimi-k3.1-pro")
-    )
-
-    # Google Gemini API (used for Gemini 4 Live voice/video + Gemini Decision 2 scoring)
+    # Google Gemini API (All-Gemini stack: Helium planner, Gemini 4 Live voice, Decision 2 scoring)
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    gemini_planner_model: str = field(
+        default_factory=lambda: os.getenv("GEMINI_PLANNER_MODEL", "gemini-4-helium").removeprefix(
+            "models/"
+        )
+    )
     gemini_live_model: str = field(
         default_factory=lambda: os.getenv("GEMINI_LIVE_MODEL", "gemini-4-live").removeprefix(
             "models/"
@@ -34,7 +30,7 @@ class Settings:
         )
     )
     gemini_evidence_model: str = field(
-        default_factory=lambda: os.getenv("GEMINI_EVIDENCE_MODEL", "gemini-4-hydrogen").removeprefix(
+        default_factory=lambda: os.getenv("GEMINI_EVIDENCE_MODEL", "gemini-4-helium").removeprefix(
             "models/"
         )
     )

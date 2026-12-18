@@ -1,7 +1,6 @@
 fastapi
 uvicorn[standard]
 google-genai>=3.2.0
-openai
 pydantic
 python-dotenv
 websockets
