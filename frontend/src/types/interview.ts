@@ -10,6 +10,8 @@ export interface CreateInterviewPayload {
 export interface CreateInterviewResponse {
   interview_id: string;
   mode: InterviewMode;
+  role_title?: string;
+  total_questions?: number;
   invite_path: string;
   ws_path: string;
 }

@@ -1,13 +1,22 @@
 import { useState } from 'react';
 import { createInterview } from '../lib/api';
-import type { CreateInterviewResponse } from '../types/interview';
+import type { CreateInterviewResponse, UserRole } from '../types/interview';
 
 interface SetupScreenProps {
+  role: UserRole;
+  defaultName?: string;
   onCreated: (res: CreateInterviewResponse, candidateName: string) => void;
+  onCancel?: () => void;
 }
 
-export default function SetupScreen({ onCreated }: SetupScreenProps) {
-  const [candidateName, setCandidateName] = useState('');
+export default function SetupScreen({
+  role,
+  defaultName = '',
+  onCreated,
+  onCancel,
+}: SetupScreenProps) {
+  const isRecruiter = role === 'recruiter';
+  const [candidateName, setCandidateName] = useState(isRecruiter ? '' : defaultName);
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +31,7 @@ export default function SetupScreen({ onCreated }: SetupScreenProps) {
       const res = await createInterview({
         job_description: jobDescription,
         resume_text: resumeText,
-        mode: 'practice',
+        mode: isRecruiter ? 'recruiter' : 'practice',
         candidate_name: candidateName,
       });
 
@@ -38,23 +47,38 @@ export default function SetupScreen({ onCreated }: SetupScreenProps) {
     setLoading(false);
   }
 
+  let buttonText = 'Start Interview';
+  if (loading) {
+    buttonText = 'Generating interview plan...';
+  } else if (isRecruiter) {
+    buttonText = 'Generate Invite Link';
+  }
+
   return (
-    <div className="container">
+    <div>
       <div className="page-intro">
-        <div className="brand brand-lg">
-          Mach<span className="brand-dot">.</span>
-        </div>
-        <p className="subtitle">
-          Practice a live AI voice technical interview tailored to your resume.
+        <p className="section-label">
+          {isRecruiter ? 'New Candidate Screen' : 'New Practice Session'}
         </p>
+        <h1 className="headline">
+          {isRecruiter ? 'Create a tailored interview.' : 'Practice a live technical screen.'}{' '}
+          <span className="headline-muted">
+            {isRecruiter
+              ? 'Mach probes the candidate on real resume claims.'
+              : 'Questions adapt to your JD and resume.'}
+          </span>
+        </h1>
       </div>
 
-      <form className="card" onSubmit={handleSubmit}>
+      <form className="frame" onSubmit={handleSubmit}>
         <div className="field">
-          <label htmlFor="name">Candidate Name</label>
+          <label htmlFor="name">
+            {isRecruiter ? 'Candidate Name' : 'Your Name'}
+          </label>
           <input
             id="name"
             type="text"
+            required={isRecruiter}
             placeholder="e.g. Aman Jha"
             value={candidateName}
             onChange={(e) => setCandidateName(e.target.value)}
@@ -75,7 +99,9 @@ export default function SetupScreen({ onCreated }: SetupScreenProps) {
         </div>
 
         <div className="field">
-          <label htmlFor="resume">Resume</label>
+          <label htmlFor="resume">
+            {isRecruiter ? "Candidate's Resume" : 'Your Resume'}
+          </label>
           <textarea
             id="resume"
             rows={5}
@@ -89,9 +115,18 @@ export default function SetupScreen({ onCreated }: SetupScreenProps) {
 
         {error && <p className="error-text">{error}</p>}
 
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Preparing interview...' : 'Start interview'}
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="submit" className="btn-primary" disabled={loading}>
+            <span>{buttonText}</span>
+            {!loading && <span className="keycap">↵</span>}
+          </button>
+
+          {onCancel && (
+            <button type="button" className="btn-ghost" onClick={onCancel} disabled={loading}>
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
     </div>
   );
