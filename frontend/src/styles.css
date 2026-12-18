@@ -1,16 +1,22 @@
 :root {
   color-scheme: dark;
-  --bg: #121111;
-  --surface: #111111;
-  --surface-2: #1a1a1a;
-  --border: #242424;
-  --text: #f5f5f5;
-  --muted: #8a8a8a;
-  --gold: #f5b041;
-  --gold-dim: rgba(245, 176, 65, 0.35);
-  --coral: #f87171;
-  --coral-hover: #ef4444;
-  --live-green: #22c55e;
+  /* Deep Ink + Warm Stone + Brushed Brass (Montoni / Grain) */
+  --bg: #0d0d0d;
+  --surface: #151514;
+  --surface-2: #1f1f1d;
+  --input-bg: #090908;
+  --border: #2a292e;
+  --text: #efeee1;
+  --muted: #969188;
+  --muted-dim: #777169;
+  --gold: #b99c6a;
+  --gold-dim: rgba(185, 156, 106, 0.35);
+  --gold-tint: rgba(185, 156, 106, 0.08);
+  --coral: #d96b63;
+  --coral-hover: #c9564e;
+  --live-green: #2ca956;
+  --font-sans: 'Geist', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * {
@@ -19,7 +25,7 @@
 
 body {
   margin: 0;
-  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -31,7 +37,7 @@ body {
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--text);
 }
 
 .brand-dot {
@@ -74,7 +80,7 @@ input,
 textarea,
 select {
   width: 100%;
-  background: #0a0a0a;
+  background: var(--input-bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -97,7 +103,7 @@ select:focus {
   font-weight: 600;
   cursor: pointer;
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--bg);
   font-size: 0.92rem;
 }
 
@@ -158,8 +164,10 @@ select:focus {
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 7px 14px;
-  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
@@ -214,7 +222,6 @@ select:focus {
 
 .orb.speaking {
   border-color: var(--gold);
-  box-shadow: 0 0 28px rgba(245, 176, 65, 0.16);
 }
 
 .wave-bar {
@@ -237,7 +244,8 @@ select:focus {
 }
 
 .orb-status {
-  font-size: 0.82rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
   color: var(--muted);
   margin-bottom: 28px;
 }
@@ -247,11 +255,12 @@ select:focus {
   font-weight: 600;
   line-height: 1.38;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--text);
   margin: 0 0 40px;
 }
 
 .you-label {
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -262,7 +271,7 @@ select:focus {
 .you-transcript {
   font-size: 1.05rem;
   line-height: 1.55;
-  color: #d4d4d8;
+  color: #cfccc0;
   max-width: 600px;
   min-height: 52px;
   margin: 0;
@@ -380,7 +389,7 @@ select:focus {
   gap: 8px;
   margin-bottom: 20px;
   padding: 4px;
-  background: #0a0a0a;
+  background: var(--input-bg);
   border-radius: 12px;
   border: 1px solid var(--border);
 }
@@ -413,13 +422,13 @@ select:focus {
   border-radius: 10px;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: #0a0a0a;
+  background: var(--input-bg);
   color: var(--text);
 }
 
 .role-btn.selected {
   border-color: var(--gold);
-  background: rgba(245, 176, 65, 0.08);
+  background: var(--gold-tint);
 }
 
 .role-btn small {
