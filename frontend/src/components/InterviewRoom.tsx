@@ -15,6 +15,18 @@ interface InterviewRoomProps {
   onEnded: (result: InterviewResult) => void;
 }
 
+// Heights & timing offsets for our 28-bar hairline acoustic equalizer
+const BAR_PEAKS = [
+  14, 24, 34, 20, 42, 28, 48, 30, 18, 38, 46, 26, 40, 50,
+  44, 32, 48, 26, 36, 42, 22, 34, 44, 28, 36, 20, 26, 14,
+];
+
+function formatTimer(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export default function InterviewRoom({
   interviewId,
   candidateName,
@@ -25,11 +37,12 @@ export default function InterviewRoom({
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [machSpeaking, setMachSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [machText, setMachText] = useState('Connecting to Mach...');
   const [userText, setUserText] = useState('');
   const [error, setError] = useState('');
 
-  // Refs hold objects that stay alive across re-renders (WebSocket, mic, audio player)
+  // Refs hold live objects (WebSocket, mic, audio player) across re-renders
   const wsRef = useRef<WebSocket | null>(null);
   const micRef = useRef<MicRecorder | null>(null);
   const playerRef = useRef<PcmAudioPlayer | null>(null);
@@ -38,6 +51,32 @@ export default function InterviewRoom({
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
 
+  // Simple 1-second session timer while the interview is live
+  useEffect(() => {
+    if (status !== 'live') return;
+    const id = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [status]);
+
+  // Press "M" to mute/unmute quickly while live
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (status !== 'live') return;
+      if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey) {
+        setMuted((prev) => {
+          const next = !prev;
+          micRef.current?.setMuted(next);
+          return next;
+        });
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [status]);
+
+  // Main WebSocket + Audio lifecycle
   useEffect(() => {
     let cancelled = false;
     finishedRef.current = false;
@@ -52,7 +91,6 @@ export default function InterviewRoom({
     ws.binaryType = 'arraybuffer';
     wsRef.current = ws;
 
-    // Log a lightweight signal if the candidate switches browser tabs
     function handleTabSwitch() {
       if (document.hidden && ws.readyState === WebSocket.OPEN) {
         ws.send(
@@ -75,7 +113,6 @@ export default function InterviewRoom({
         return;
       }
 
-      // Text message = JSON status / transcript / control event
       const msg = JSON.parse(event.data);
 
       if (msg.type === 'session_ready') {
@@ -103,13 +140,11 @@ export default function InterviewRoom({
       }
 
       if (msg.type === 'interrupted') {
-        // Candidate started speaking over Mach — stop Mach's queued audio immediately
         player.flush();
         return;
       }
 
       if (msg.type === 'transcript_delta') {
-        // Live word-by-word captions while Mach or the candidate is speaking
         if (msg.speaker === 'mach') {
           setMachText(msg.text);
         } else {
@@ -157,7 +192,6 @@ export default function InterviewRoom({
       }
     };
 
-    // Cleanup when leaving the interview screen
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', handleTabSwitch);
@@ -186,17 +220,28 @@ export default function InterviewRoom({
     }
   }
 
-  // Pick a simple status line shown under the gold orb
-  let statusLabel = 'Connecting...';
-  if (status === 'scoring') statusLabel = 'Scoring your interview...';
-  else if (status === 'error') statusLabel = 'Connection issue';
-  else if (machSpeaking) statusLabel = 'Mach is speaking...';
-  else if (muted) statusLabel = 'Microphone muted';
-  else if (status === 'live') statusLabel = 'Listening to you...';
+  // Decide the acoustic bar state & status text
+  let barsClass = 'acoustic-bars';
+  let statusLabel = 'Connecting';
+
+  if (status === 'scoring') {
+    statusLabel = 'Scoring Interview';
+  } else if (status === 'error') {
+    statusLabel = 'Connection Issue';
+  } else if (machSpeaking) {
+    barsClass = 'acoustic-bars mach';
+    statusLabel = 'Mach Speaking';
+  } else if (muted) {
+    barsClass = 'acoustic-bars muted';
+    statusLabel = 'Mic Muted';
+  } else if (status === 'live') {
+    barsClass = 'acoustic-bars listening';
+    statusLabel = 'Listening';
+  }
 
   return (
     <div className="room">
-      {/* Top Bar */}
+      {/* Top 52px Hairline Telemetry Bar */}
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand">
@@ -214,30 +259,41 @@ export default function InterviewRoom({
             </span>
           )}
 
+          <span className="pill">{formatTimer(elapsedSec)}</span>
+
           <button
             type="button"
             className="btn-end"
             disabled={status === 'scoring'}
             onClick={handleEndCall}
           >
-            {status === 'scoring' ? 'Scoring...' : 'End Interview'}
+            {status === 'scoring' ? 'Scoring...' : 'End Session'}
           </button>
         </div>
       </header>
 
-      {/* Center Stage: Animated Orb + Question + Live Transcript */}
+      {/* Center Acoustic Stage */}
       <main className="stage">
-        <div className={machSpeaking ? 'orb speaking' : 'orb'}>
-          <div className="wave-bar" />
-          <div className="wave-bar" />
-          <div className="wave-bar" />
-          <div className="wave-bar" />
-          <div className="wave-bar" />
+        <div className={barsClass} aria-hidden="true">
+          {BAR_PEAKS.map((peak, idx) => (
+            <div
+              key={idx}
+              className="acoustic-bar"
+              style={
+                {
+                  '--bar-peak': `${peak}px`,
+                  animationDelay: `${(idx % 7) * 0.11}s`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
         </div>
 
         <div className="orb-status">{statusLabel}</div>
 
         <h1 className="mach-question">{machText}</h1>
+
+        <div className="caption-divider" />
 
         {error ? (
           <p className="error-text">{error}</p>
@@ -252,17 +308,19 @@ export default function InterviewRoom({
         )}
       </main>
 
-      {/* Bottom Mic Controls */}
-      <footer className="controls">
-        <button
-          type="button"
-          className={muted ? 'icon-btn off' : 'icon-btn'}
-          onClick={handleToggleMute}
-          disabled={status !== 'live'}
-          title={muted ? 'Unmute microphone' : 'Mute microphone'}
-        >
-          {muted ? '🔇' : '🎙️'}
-        </button>
+      {/* Bottom Matte Transport Dock */}
+      <footer className="transport-dock-wrap">
+        <div className="transport-dock">
+          <button
+            type="button"
+            className={muted ? 'dock-btn off' : 'dock-btn'}
+            onClick={handleToggleMute}
+            disabled={status !== 'live'}
+          >
+            <span>{muted ? 'Unmute Mic' : 'Mute Mic'}</span>
+            <span className="keycap">M</span>
+          </button>
+        </div>
       </footer>
     </div>
   );

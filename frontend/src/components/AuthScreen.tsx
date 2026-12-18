@@ -7,17 +7,12 @@ interface AuthScreenProps {
 }
 
 export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
-  // Switch between "Sign In" and "Create Account"
   const [isRegister, setIsRegister] = useState(false);
-
-  // Form inputs
   const [role, setRole] = useState<UserRole>('candidate');
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
-  // UI status
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,18 +65,19 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <div className="brand brand-lg">
             Mach<span className="brand-dot">.</span>
           </div>
-          <p className="subtitle">
-            {isRegister
-              ? 'Create a candidate or recruiter account.'
-              : 'Sign in to run or practice AI technical interviews.'}
-          </p>
+          <h1 className="headline">
+            Technical interviews that probe real judgment.{' '}
+            <span className="headline-muted">
+              {isRegister ? 'Create your account.' : 'Sign in to continue.'}
+            </span>
+          </h1>
         </div>
 
-        <form className="card" onSubmit={handleSubmit}>
-          <div className="auth-tabs">
+        <form className="frame" onSubmit={handleSubmit}>
+          <div className="underline-tabs">
             <button
               type="button"
-              className={!isRegister ? 'auth-tab active' : 'auth-tab'}
+              className={!isRegister ? 'underline-tab active' : 'underline-tab'}
               onClick={() => switchTab(false)}
             >
               Sign In
@@ -89,7 +85,7 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
             <button
               type="button"
-              className={isRegister ? 'auth-tab active' : 'auth-tab'}
+              className={isRegister ? 'underline-tab active' : 'underline-tab'}
               onClick={() => switchTab(true)}
             >
               Create Account
@@ -99,7 +95,7 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           {isRegister && (
             <div>
               <div className="field">
-                <label>I am a</label>
+                <label>Account Type</label>
                 <div className="role-grid">
                   <button
                     type="button"
@@ -107,7 +103,7 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                     onClick={() => setRole('candidate')}
                   >
                     <strong>Candidate</strong>
-                    <small>Practice interviews</small>
+                    <small>Practice technical screens</small>
                   </button>
 
                   <button
@@ -176,7 +172,8 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           {error && <p className="error-text">{error}</p>}
 
           <button type="submit" className="btn-primary full-width" disabled={loading}>
-            {buttonText}
+            <span>{buttonText}</span>
+            {!loading && <span className="keycap">↵</span>}
           </button>
         </form>
       </div>
