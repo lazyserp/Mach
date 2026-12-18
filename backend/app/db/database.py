@@ -17,7 +17,7 @@ def _get_connection() -> sqlite3.Connection:
 def init_db() -> None:
     conn = _get_connection()
     try:
-        conn.execute(
+        conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS interviews (
                 id TEXT PRIMARY KEY,
@@ -33,7 +33,18 @@ def init_db() -> None:
                 integrity_events_json TEXT NOT NULL DEFAULT '[]',
                 scorecard_json TEXT,
                 created_at TEXT NOT NULL
-            )
+            );
+
+            CREATE TABLE IF NOT EXISTS users(
+                id TEXT PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('candidate', 'recruiter')),
+                company_name TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+
+            );
             """
         )
         conn.commit()
@@ -42,6 +53,52 @@ def init_db() -> None:
         raise
     finally:
         conn.close()
+
+def create_user(email:str, password_hash: str, full_name: str, role: Literal["candidate","recruiter"],company_name: str = "") -> dict:
+    email = email.strip().lower()
+    user_id = uuid.uuid4().hex
+    created_at = datetime.now(timezone.utc).isoformat()
+
+    conn = _get_connection()
+    try:
+        conn.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?)",(user_id,email,password_hash,full_name,role,company_name,created_at))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return {"id": user_id , "email" : email, "full_name":  full_name, "role" : role,"company_name" : company_name, "created_at":  created_at}
+
+    
+
+def get_user_by_email(email: str) ->  dict | None:
+    email = email.strip().lower()
+    conn = _get_connection()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return dict(row) if row else None
+    
+def get_user_by_id(user_id: str) -> dict | None:
+    conn = _get_connection()
+    try:
+        row = conn.execute("SELECT  id, email, full_name, role, company_name, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return dict(row) if row else None
+
+
 
 
 def create_interview(
