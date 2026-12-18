@@ -9,4 +9,7 @@ dist/
 .vite/
 *.tsbuildinfo
 *.log
+ROADMAP.md
+design.txt
+Mach AI Master Build Prompt.md
 
