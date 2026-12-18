@@ -11,96 +11,77 @@ import type {
 export const API_BASE = 'http://localhost:8000';
 export const WS_BASE = 'ws://localhost:8000';
 
-async function extractError(res: Response, fallback: string): Promise<Error> {
-  try {
-    const data = await res.json();
-    if (typeof data?.detail === 'string') {
-      return new Error(data.detail);
+// Helper to send requests to our FastAPI backend with login cookies included
+async function apiFetch(path: string, options: RequestInit = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data.detail) message = data.detail;
+    } catch {
+      // Ignore if response is not JSON
     }
-  } catch {
-    // Non-JSON error body
+    throw new Error(message);
   }
-  return new Error(`${fallback} (${res.status})`);
+
+  return res.json();
 }
 
 export async function register(payload: RegisterPayload): Promise<User> {
-  const res = await fetch(`${API_BASE}/api/auth/register`, {
+  const data = await apiFetch('/api/auth/register', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw await extractError(res, 'Registration failed');
-  const data = (await res.json()) as { user: User };
   return data.user;
 }
 
 export async function login(payload: LoginPayload): Promise<User> {
-  const res = await fetch(`${API_BASE}/api/auth/login`, {
+  const data = await apiFetch('/api/auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw await extractError(res, 'Login failed');
-  const data = (await res.json()) as { user: User };
   return data.user;
 }
 
 export async function logout(): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/auth/logout`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-  if (!res.ok) throw await extractError(res, 'Logout failed');
+  await apiFetch('/api/auth/logout', { method: 'POST' });
 }
 
 export async function getMe(): Promise<User | null> {
-  const res = await fetch(`${API_BASE}/api/auth/me`, {
-    credentials: 'include',
-  });
+  const res = await fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' });
   if (res.status === 401) return null;
-  if (!res.ok) throw await extractError(res, 'Failed to load session');
-  const data = (await res.json()) as { user: User };
+  if (!res.ok) throw new Error('Failed to check login');
+  const data = await res.json();
   return data.user;
 }
 
-export async function createInterview(
-  payload: CreateInterviewPayload,
-): Promise<CreateInterviewResponse> {
-  const res = await fetch(`${API_BASE}/api/interviews`, {
+export async function createInterview(payload: CreateInterviewPayload): Promise<CreateInterviewResponse> {
+  return apiFetch('/api/interviews', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw await extractError(res, 'Failed to create interview');
-  return (await res.json()) as CreateInterviewResponse;
 }
 
 export async function listMyInterviews(): Promise<InterviewSummary[]> {
-  const res = await fetch(`${API_BASE}/api/interviews`, {
-    credentials: 'include',
-  });
-  if (!res.ok) throw await extractError(res, 'Failed to load interviews');
-  const data = (await res.json()) as { interviews: InterviewSummary[] };
+  const data = await apiFetch('/api/interviews');
   return data.interviews;
 }
 
 export async function getInterview(interviewId: string): Promise<InterviewDetail> {
-  const res = await fetch(`${API_BASE}/api/interviews/${interviewId}`, {
-    credentials: 'include',
-  });
-  if (!res.ok) throw await extractError(res, 'Failed to load interview');
-  return (await res.json()) as InterviewDetail;
+  return apiFetch(`/api/interviews/${interviewId}`);
 }
 
 export async function getRecruiterInterview(interviewId: string): Promise<InterviewDetail> {
-  const res = await fetch(`${API_BASE}/api/recruiter/interviews/${interviewId}`, {
-    credentials: 'include',
-  });
-  if (!res.ok) throw await extractError(res, 'Failed to load recruiter report');
-  return (await res.json()) as InterviewDetail;
+  return apiFetch(`/api/recruiter/interviews/${interviewId}`);
 }
 
 export function getInterviewWsUrl(interviewId: string): string {

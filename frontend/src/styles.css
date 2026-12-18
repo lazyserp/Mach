@@ -344,3 +344,118 @@ select:focus {
   font-size: 0.75rem;
   color: #e5e5e5;
 }
+
+/* === Auth & App Header === */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.auth-box {
+  max-width: 460px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 4px;
+  background: #0a0a0a;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.auth-tab {
+  border: none;
+  border-radius: 9px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+  background: transparent;
+  color: var(--muted);
+}
+
+.auth-tab.active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.role-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: #0a0a0a;
+  color: var(--text);
+}
+
+.role-btn.selected {
+  border-color: var(--gold);
+  background: rgba(245, 176, 65, 0.08);
+}
+
+.role-btn small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.error-text {
+  color: var(--coral);
+  font-size: 0.88rem;
+  margin-top: 0;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.center-screen {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.page-intro {
+  margin-bottom: 24px;
+}
+
+.brand-lg {
+  font-size: 1.6rem;
+  margin-bottom: 6px;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin: 0;
+  font-size: 0.92rem;
+}
