@@ -40,13 +40,18 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         created_by_user_id=user["id"],
     )
 
-    return {
+    response = {
         "interview_id": interview_id,
         "mode": mode,
+        "role_title": plan.role_title,
+        "total_questions": len(plan.questions),
         "invite_path": f"/interview/{interview_id}",
         "ws_path": f"/ws/interview/{interview_id}",
-        "plan": plan.model_dump(),
     }
+    if mode == "recruiter":
+        response["plan"] = plan.model_dump()
+
+    return response
 
 
 @router.get("/api/interviews")
