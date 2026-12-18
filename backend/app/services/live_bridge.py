@@ -186,10 +186,25 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         candidate_buf: list[str] = []
         mach_buf: list[str] = []
 
+        async def flush_turn(speaker: str, buf: list[str]) -> None:
+            if not buf:
+                return
+            full_text = "".join(buf).strip()
+            buf.clear()
+            if not full_text:
+                return
+            interview.record_turn(speaker, full_text)
+            await _safe_send_json(
+                websocket,
+                {"type": "transcript", "speaker": speaker, "text": full_text},
+            )
+
         try:
             while not stop_event.is_set():
                 async for response in model_session.receive():
                     if response.tool_call:
+                        await flush_turn("candidate", candidate_buf)
+                        await flush_turn("mach", mach_buf)
                         await handle_tool_calls(model_session, response.tool_call)
                         if interview.is_finished:
                             await asyncio.sleep(2.0)
@@ -202,13 +217,36 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         continue
 
                     if sc.interrupted:
+                        await flush_turn("mach", mach_buf)
                         await _safe_send_json(websocket, {"type": "interrupted"})
 
                     if sc.input_transcription and sc.input_transcription.text:
                         candidate_buf.append(sc.input_transcription.text)
+                        live_cand = "".join(candidate_buf).strip()
+                        if live_cand:
+                            await _safe_send_json(
+                                websocket,
+                                {
+                                    "type": "transcript_delta",
+                                    "speaker": "candidate",
+                                    "text": live_cand,
+                                },
+                            )
 
                     if sc.output_transcription and sc.output_transcription.text:
+                        # Finalize the candidate's turn as soon as Mach starts replying
+                        await flush_turn("candidate", candidate_buf)
                         mach_buf.append(sc.output_transcription.text)
+                        live_mach = "".join(mach_buf).strip()
+                        if live_mach:
+                            await _safe_send_json(
+                                websocket,
+                                {
+                                    "type": "transcript_delta",
+                                    "speaker": "mach",
+                                    "text": live_mach,
+                                },
+                            )
 
                     if sc.model_turn:
                         for part in sc.model_turn.parts:
@@ -216,33 +254,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                                 await _safe_send_bytes(websocket, part.inline_data.data)
 
                     if sc.turn_complete:
-                        if candidate_buf:
-                            cand_text = "".join(candidate_buf).strip()
-                            candidate_buf.clear()
-                            if cand_text:
-                                interview.record_turn("candidate", cand_text)
-                                await _safe_send_json(
-                                    websocket,
-                                    {
-                                        "type": "transcript",
-                                        "speaker": "candidate",
-                                        "text": cand_text,
-                                    },
-                                )
-
-                        if mach_buf:
-                            mach_text = "".join(mach_buf).strip()
-                            mach_buf.clear()
-                            if mach_text:
-                                interview.record_turn("mach", mach_text)
-                                await _safe_send_json(
-                                    websocket,
-                                    {
-                                        "type": "transcript",
-                                        "speaker": "mach",
-                                        "text": mach_text,
-                                    },
-                                )
+                        await flush_turn("candidate", candidate_buf)
+                        await flush_turn("mach", mach_buf)
         except Exception as exc:
             logger.exception("model_to_browser error: %s", exc)
             stop_event.set()
