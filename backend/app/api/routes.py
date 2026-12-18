@@ -1,12 +1,14 @@
 import asyncio
 
 from fastapi import APIRouter, HTTPException, WebSocket
+from fastapi import Depends
 
 from app.core.config import settings
 from app.db import database as db
 from app.schemas.interview import CreateInterviewRequest
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
+from app.api.auth import get_current_user
 
 router = APIRouter()
 
@@ -21,7 +23,9 @@ def health():
 
 
 @router.post("/api/interviews")
-async def create_interview_endpoint(payload: CreateInterviewRequest):
+async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = Depends(get_current_user)):
+    mode = "recruiter" if user["role"] == "recruiter" else "practice"
+    candidate_name = payload.candidate_name.strip() or ( user["full_name"] if mode == "practice" else "")
     plan = await asyncio.to_thread(
         generate_interview_plan,
         payload.job_description,
@@ -31,16 +35,24 @@ async def create_interview_endpoint(payload: CreateInterviewRequest):
         payload.job_description,
         payload.resume_text,
         plan,
-        mode=payload.mode,
-        candidate_name=payload.candidate_name,
+        mode=mode,
+        candidate_name=candidate_name,
+        created_by_user_id=user["id"],
     )
+
     return {
         "interview_id": interview_id,
-        "mode": payload.mode,
+        "mode": mode,
         "invite_path": f"/interview/{interview_id}",
         "ws_path": f"/ws/interview/{interview_id}",
         "plan": plan.model_dump(),
     }
+
+
+@router.get("/api/interviews")
+def list_my_interviews(user: dict = Depends(get_current_user)):
+    interviews = db.list_interviews_for_user(user['id'])
+    return {"interviews": interviews}
 
 
 @router.get("/api/interviews/{interview_id}")
@@ -66,13 +78,22 @@ def get_interview(interview_id: str):
 
 
 @router.get("/api/recruiter/interviews/{interview_id}")
-def get_interview_for_recruiter(interview_id: str):
+def get_interview_for_recruiter(interview_id: str, user: dict = Depends(get_current_user)):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
     record = db.get_interview(interview_id=interview_id)
     if not record:
         raise HTTPException(status_code=404, detail="Interview Not Found")
+
+    if record["created_by_user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+
     return record
 
 
 @router.websocket("/ws/interview/{interview_id}")
 async def interview_websocket(websocket: WebSocket, interview_id: str) -> None:
     await run_websocket_interview(websocket, interview_id)
+
+

@@ -28,6 +28,7 @@ def init_db() -> None:
                 job_description TEXT NOT NULL,
                 resume_text TEXT NOT NULL,
                 plan_json TEXT NOT NULL,
+                created_by_user_id TEXT,
                 transcript_json TEXT NOT NULL DEFAULT '[]',
                 answer_notes_json TEXT NOT NULL DEFAULT '[]',
                 integrity_events_json TEXT NOT NULL DEFAULT '[]',
@@ -101,13 +102,7 @@ def get_user_by_id(user_id: str) -> dict | None:
 
 
 
-def create_interview(
-    job_description: str,
-    resume_text: str,
-    plan: InterviewPlan,
-    mode: Literal["practice", "recruiter"] = "practice",
-    candidate_name: str = "",
-) -> str:
+def create_interview(job_description: str,resume_text: str,plan: InterviewPlan,mode: Literal["practice", "recruiter"] = "practice",candidate_name: str = "",created_by_user_id: str | None = None) -> str:
     interview_id = uuid.uuid4().hex
     created_at = datetime.now(timezone.utc).isoformat()
     conn = _get_connection()
@@ -116,19 +111,10 @@ def create_interview(
             """
             INSERT INTO interviews (
                 id, mode, candidate_name, role_title,
-                job_description, resume_text, plan_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                job_description, resume_text, plan_json, created_at,created_by_user_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?)
             """,
-            (
-                interview_id,
-                mode,
-                candidate_name,
-                plan.role_title,
-                job_description,
-                resume_text,
-                plan.model_dump_json(),
-                created_at,
-            ),
+            (interview_id,mode,candidate_name,plan.role_title,job_description,resume_text,plan.model_dump_json(),created_at,created_by_user_id),
         )
         conn.commit()
     except Exception:
@@ -170,6 +156,7 @@ def get_interview(interview_id: str) -> dict | None:
         "answer_notes": json.loads(row["answer_notes_json"]),
         "integrity_events": json.loads(row["integrity_events_json"]),
         "scorecard": json.loads(row["scorecard_json"]) if row["scorecard_json"] else None,
+        "created_by_user_id": row["created_by_user_id"],
     }
 
 
@@ -208,3 +195,41 @@ def save_interview_results(
         raise
     finally:
         conn.close()
+
+
+def list_interviews_for_user(user_id: str) -> list[dict]:
+    conn = _get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, mode, status, candidate_name, role_title, scorecard_json, created_at
+            FROM interviews
+            WHERE created_by_user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    results: list[dict] = []
+    for row in rows:
+        scorecard = json.loads(row["scorecard_json"]) if row["scorecard_json"] else None
+        results.append(
+            {
+                "id": row["id"],
+                "mode": row["mode"],
+                "status": row["status"],
+                "candidate_name": row["candidate_name"],
+                "role_title": row["role_title"],
+                "created_at": row["created_at"],
+                "overall_score_10": scorecard.get("overall_score_10") if scorecard else None,
+                "recommendation": scorecard.get("recommendation") if scorecard else None,
+            }
+        )
+    return results
+
+    

@@ -12,7 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
 @dataclass(frozen=True)
 class Settings:
-    # OpenAI-compatible LLM (used for planning — e.g. NVIDIA NIM / Groq / OpenRouter)
+    # OpenAI-compatible LLM (used for planning  e.g. NVIDIA NIM / Groq / OpenRouter)
     llm_base_url: str = field(
         default_factory=lambda: os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
     )
@@ -33,6 +33,14 @@ class Settings:
             "models/"
         )
     )
+    gemini_evidence_model: str = field(
+        default_factory=lambda: os.getenv("GEMINI_EVIDENCE_MODEL", "gemini-4-hydrogen").removeprefix(
+            "models/"
+        )
+    )
+    use_mock_ai: bool = field(
+        default_factory=lambda: os.getenv("USE_MOCK_AI", "false").lower() == "true"
+    )
 
     # Default recruiter voice & accent
     default_voice_name: str = field(default_factory=lambda: os.getenv("MACH_VOICE_NAME", "Kore"))
@@ -40,9 +48,15 @@ class Settings:
         default_factory=lambda: os.getenv("MACH_LANGUAGE_CODE", "en-IN")
     )
 
-    # Storage & CORS
+    # Database, Auth, Storage & CORS
     database_path: Path = field(
         default_factory=lambda: Path(os.getenv("DATABASE_PATH", str(BACKEND_DIR / "mach.db")))
+    )
+    jwt_secret: str = field(
+        default_factory=lambda: os.getenv("JWT_SECRET", "dev-insecure-secret-change-me")
+    )
+    storage_dir: Path = field(
+        default_factory=lambda: Path(os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage")))
     )
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(

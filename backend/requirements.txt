@@ -5,3 +5,10 @@ openai
 pydantic
 python-dotenv
 websockets
+argon2-cffi
+PyJWT
+python-multipart
+pypdf
+python-docx
+pytest
+httpx

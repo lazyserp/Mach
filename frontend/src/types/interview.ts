@@ -43,3 +43,52 @@ export interface Scorecard {
   integrity_flag_count: number;
   output_tokens_billed: number;
 }
+
+export type UserRole = 'candidate' | 'recruiter';
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  company_name: string;
+  created_at: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  full_name: string;
+  role: UserRole;
+  company_name?: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface InterviewSummary {
+  id: string;
+  mode: InterviewMode;
+  status: string;
+  candidate_name: string;
+  role_title: string;
+  created_at: string;
+  overall_score_10: number | null;
+  recommendation: string | null;
+}
+
+export interface InterviewDetail {
+  id: string;
+  mode: InterviewMode;
+  status: string;
+  candidate_name: string;
+  role_title: string;
+  created_at: string;
+  total_questions?: number;
+  transcript?: TranscriptTurn[];
+  scorecard?: Scorecard | null;
+  answer_notes?: Array<{ section: string; question: string; summary: string }>;
+  integrity_events?: Array<{ event: string; detail: string; timestamp: string }>;
+}
