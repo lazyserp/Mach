@@ -17,6 +17,25 @@ class InterviewPlan(BaseModel):
     questions: list[InterviewQuestion]
 
 
+class EvidencePoint(BaseModel):
+    point: str
+    quote: str  # Short verbatim snippet from the candidate's transcript
+
+
+class ConsistencyFinding(BaseModel):
+    claim: str  # Specific project/skill claim from the resume
+    verdict: Literal["verified", "partial", "unverified"]
+    evidence: str
+
+
+class EvidenceReport(BaseModel):
+    executive_summary: str
+    strengths: list[EvidencePoint]
+    gaps: list[EvidencePoint]
+    consistency_checks: list[ConsistencyFinding]
+    suggested_followups: list[str]
+
+
 class CreateInterviewRequest(BaseModel):
     job_description: str = Field(min_length=20)
     resume_text: str = Field(min_length=20)

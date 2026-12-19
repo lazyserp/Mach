@@ -464,6 +464,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     interview_type,
                     difficulty,
                     additional_notes,
+                    record.get("resume_text", ""),
                 )
             except Exception as exc:
                 logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)

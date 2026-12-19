@@ -49,6 +49,25 @@ export interface RubricScore {
   confidence: number;
 }
 
+export interface EvidencePoint {
+  point: string;
+  quote: string;
+}
+
+export interface ConsistencyFinding {
+  claim: string;
+  verdict: 'verified' | 'partial' | 'unverified';
+  evidence: string;
+}
+
+export interface EvidenceReport {
+  executive_summary: string;
+  strengths: EvidencePoint[];
+  gaps: EvidencePoint[];
+  consistency_checks: ConsistencyFinding[];
+  suggested_followups: string[];
+}
+
 export interface Scorecard {
   model: string;
   overall_score_10: number;
@@ -58,6 +77,7 @@ export interface Scorecard {
   rubric_scores: RubricScore[];
   integrity_flag_count: number;
   output_tokens_billed: number;
+  evidence?: EvidenceReport | null;
 }
 
 export type UserRole = 'candidate' | 'recruiter';

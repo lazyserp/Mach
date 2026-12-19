@@ -56,6 +56,12 @@ function formatLabel(value: string, isRecruiter: boolean): string {
   return value.replace(/_/g, ' ');
 }
 
+function verdictLabel(verdict: string): string {
+  if (verdict === 'verified') return 'Verified';
+  if (verdict === 'partial') return 'Partial';
+  return 'Unverified';
+}
+
 export default function ReportScreen({
   roleTitle,
   candidateName,
@@ -70,6 +76,7 @@ export default function ReportScreen({
   const score10 = scorecard ? scorecard.overall_score_10.toFixed(1) : '—';
   const confidencePct = scorecard ? Math.round(scorecard.recommendation_confidence * 100) : null;
   const concretePct = scorecard ? Math.round(scorecard.concrete_examples_prob * 100) : null;
+  const evidence = scorecard?.evidence ?? null;
 
   return (
     <div className="page-shell">
@@ -186,6 +193,80 @@ export default function ReportScreen({
                 No scorecard is available yet. Complete at least one spoken exchange for Mach to evaluate the interview.
               </p>
             </div>
+          )}
+
+          {evidence?.executive_summary && (
+            <section className="report-section">
+              <p className="section-label">Executive Summary</p>
+              <p className="dossier-summary">{evidence.executive_summary}</p>
+            </section>
+          )}
+
+          {evidence && (evidence.strengths.length > 0 || evidence.gaps.length > 0) && (
+            <section className="report-section">
+              <p className="section-label">Evidence-Backed Signal</p>
+              <div className="evidence-grid">
+                {evidence.strengths.length > 0 && (
+                  <div className="evidence-col">
+                    <div className="evidence-col-title strength">Strengths</div>
+                    {evidence.strengths.map((item, idx) => (
+                      <div key={idx} className="evidence-item">
+                        <p className="evidence-point">{item.point}</p>
+                        {item.quote && (
+                          <blockquote className="evidence-quote">“{item.quote}”</blockquote>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {evidence.gaps.length > 0 && (
+                  <div className="evidence-col">
+                    <div className="evidence-col-title gap">Gaps &amp; Risks</div>
+                    {evidence.gaps.map((item, idx) => (
+                      <div key={idx} className="evidence-item">
+                        <p className="evidence-point">{item.point}</p>
+                        {item.quote && (
+                          <blockquote className="evidence-quote">“{item.quote}”</blockquote>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {evidence && evidence.consistency_checks.length > 0 && (
+            <section className="report-section">
+              <p className="section-label">Resume-vs-Interview Consistency</p>
+              <div className="consistency-list">
+                {evidence.consistency_checks.map((item, idx) => (
+                  <div key={idx} className="consistency-row">
+                    <div className="consistency-head">
+                      <span className="consistency-claim">{item.claim}</span>
+                      <span className={`pill verdict-${item.verdict}`}>
+                        {verdictLabel(item.verdict)}
+                      </span>
+                    </div>
+                    <p className="note-summary">{item.evidence}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {evidence && evidence.suggested_followups.length > 0 && (
+            <section className="report-section">
+              <p className="section-label">
+                {isRecruiter ? 'Suggested Round-2 Follow-Ups' : 'Recommended Prep Focus'}
+              </p>
+              <ol className="followup-list">
+                {evidence.suggested_followups.map((q, idx) => (
+                  <li key={idx}>{q}</li>
+                ))}
+              </ol>
+            </section>
           )}
 
           {closingNote && (

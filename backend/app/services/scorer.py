@@ -1,10 +1,14 @@
+import logging
 from typing import Any
 
 from google import genai
 
 from app.core.config import settings
 from app.modes import get_mode
-from app.schemas.interview import InterviewPlan
+from app.schemas.interview import EvidenceReport, InterviewPlan
+from app.services.llm import generate_json
+
+logger = logging.getLogger("mach.scorer")
 
 
 def _format_transcript(transcript: list[dict[str, Any]]) -> str:
@@ -16,6 +20,53 @@ def _format_transcript(transcript: list[dict[str, Any]]) -> str:
     )
 
 
+def _generate_evidence_report(
+    plan: InterviewPlan,
+    transcript_text: str,
+    resume_text: str,
+    difficulty: str,
+    additional_notes: str,
+) -> dict[str, Any] | None:
+    """Stage-2 qualitative evidence synthesis using gemini-4-helium."""
+    resume_block = (
+        f"\n\nCANDIDATE RESUME:\n{resume_text[:4000]}"
+        if resume_text.strip()
+        else ""
+    )
+    notes_block = (
+        f"\n\nRECRUITER EVALUATION NOTES:\n{additional_notes.strip()}"
+        if additional_notes.strip()
+        else ""
+    )
+
+    prompt = f"""
+You are a senior hiring committee reviewer writing a concise, evidence-backed interview dossier.
+
+ROLE: {plan.role_title}
+DIFFICULTY BAR: {difficulty}
+CANDIDATE SUMMARY: {plan.candidate_summary}{resume_block}{notes_block}
+
+VERBATIM TRANSCRIPT:
+{transcript_text}
+
+INSTRUCTIONS:
+1. executive_summary: 3-4 crisp, factual sentences summarizing overall signal, standout moments, and main risks.
+2. strengths: 2-3 specific strengths, each backed by a short verbatim quote from the candidate in the transcript (if none, keep quote brief/honest).
+3. gaps: 2-3 specific gaps or risks, each backed by a short verbatim quote or concrete observation from the transcript.
+4. consistency_checks: 2-3 key resume claims cross-checked against what the candidate actually demonstrated in the interview (`verified`, `partial`, or `unverified`).
+5. suggested_followups: 3 sharp, specific Round-2 follow-up questions a human interviewer (or the candidate in prep) should dig into next.
+
+Be fair, specific, and grounded strictly in the transcript and resume—never invent quotes.
+""".strip()
+
+    try:
+        report = generate_json(prompt, EvidenceReport, model=settings.gemini_evidence_model)
+        return report.model_dump()
+    except Exception as exc:
+        logger.warning("Stage-2 evidence generation failed (continuing with Stage-1 scores): %s", exc)
+        return None
+
+
 def score_interview(
     plan: InterviewPlan,
     transcript: list[dict[str, Any]],
@@ -24,6 +75,7 @@ def score_interview(
     interview_type: str = "general",
     difficulty: str = "standard",
     additional_notes: str = "",
+    resume_text: str = "",
 ) -> dict[str, Any]:
     if not settings.gemini_api_key:
         raise ValueError("GEMINI_API_KEY is not set in .env")
@@ -35,6 +87,8 @@ def score_interview(
         api_key=settings.gemini_api_key,
         http_options={"api_version": "v1beta"},
     )
+
+    transcript_text = _format_transcript(transcript)
 
     notes_block = ""
     if answer_notes:
@@ -57,7 +111,7 @@ def score_interview(
         f"DIFFICULTY BAR: {difficulty}\n"
         f"CANDIDATE SUMMARY: {plan.candidate_summary}"
         f"{recruiter_guidance}\n\n"
-        f"INTERVIEW TRANSCRIPT:\n{_format_transcript(transcript)}"
+        f"INTERVIEW TRANSCRIPT:\n{transcript_text}"
         f"{notes_block}"
     )
 
@@ -85,6 +139,7 @@ def score_interview(
         "criteria": mode_cfg.decision_criteria,
     }
 
+    # Stage 1: Calibrated probabilistic scoring (gemini-decision-2)
     result = client.decisions.create(
         model=settings.gemini_decision_model,
         input=eval_input,
@@ -114,6 +169,15 @@ def score_interview(
     decision_ans = result.answers["hiring_decision"]
     examples_ans = result.answers["concrete_examples"]
 
+    # Stage 2: Verbatim-quote evidence & resume consistency pass (gemini-4-helium)
+    evidence = _generate_evidence_report(
+        plan=plan,
+        transcript_text=transcript_text,
+        resume_text=resume_text,
+        difficulty=difficulty,
+        additional_notes=cleaned_notes,
+    )
+
     return {
         "model": settings.gemini_decision_model,
         "overall_score_10": avg_score_10,
@@ -124,4 +188,5 @@ def score_interview(
         "rubric_scores": rubric_scores,
         "integrity_flag_count": len(integrity_events or []),
         "output_tokens_billed": getattr(result.usage, "total_output_tokens", 0),
+        "evidence": evidence,
     }

@@ -1781,6 +1781,134 @@ button:hover:not(:disabled) .arrow-nudge {
   margin: 0;
 }
 
+/* === Hybrid Evidence Dossier (Quotes, Consistency & Follow-Ups) === */
+.dossier-summary {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.evidence-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.evidence-col {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+
+.evidence-col-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.evidence-col-title.strength {
+  color: #167a3f;
+}
+
+.evidence-col-title.gap {
+  color: var(--crimson);
+}
+
+.evidence-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.evidence-item:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.evidence-point {
+  margin: 0 0 6px;
+  font-size: 0.89rem;
+  font-weight: 500;
+  line-height: 1.48;
+  color: var(--ink);
+}
+
+.evidence-quote {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid rgba(158, 25, 61, 0.35);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.consistency-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.consistency-row {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.consistency-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.consistency-claim {
+  font-size: 0.91rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pill.verdict-verified {
+  border-color: rgba(30, 158, 82, 0.28);
+  background: rgba(30, 158, 82, 0.09);
+  color: #167a3f;
+}
+
+.pill.verdict-partial {
+  border-color: rgba(168, 108, 18, 0.3);
+  background: rgba(168, 108, 18, 0.09);
+  color: #8f5b0d;
+}
+
+.pill.verdict-unverified {
+  border-color: rgba(184, 36, 66, 0.3);
+  background: rgba(184, 36, 66, 0.09);
+  color: var(--danger);
+}
+
+.followup-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+  .evidence-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* === Responsive === */
 @media (max-width: 920px) {
   .auth-split {
