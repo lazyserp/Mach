@@ -6,22 +6,21 @@ import type {
   InterviewType,
   RoleSummary,
 } from '../types/interview';
-import SegmentedControl from './SegmentedControl';
 
-const DURATION_OPTIONS = [
-  { value: '10' as const, label: '10 mins' },
-  { value: '30' as const, label: '30 mins' },
+const DURATION_OPTIONS: Array<{ value: InterviewDuration; label: string }> = [
+  { value: 10, label: '10 mins' },
+  { value: 30, label: '30 mins' },
 ];
 
-const TYPE_OPTIONS = [
-  { value: 'general' as const, label: 'Any Role' },
-  { value: 'technical' as const, label: 'Technical' },
+const TYPE_OPTIONS: Array<{ value: InterviewType; label: string }> = [
+  { value: 'general', label: 'Any Role' },
+  { value: 'technical', label: 'Technical' },
 ];
 
-const DIFFICULTY_OPTIONS = [
-  { value: 'foundational' as const, label: 'Foundational' },
-  { value: 'standard' as const, label: 'Standard' },
-  { value: 'bar_raiser' as const, label: 'Bar-Raiser' },
+const DIFFICULTY_OPTIONS: Array<{ value: InterviewDifficulty; label: string }> = [
+  { value: 'foundational', label: 'Foundational' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'bar_raiser', label: 'Bar-Raiser' },
 ];
 
 const VOICE_OPTIONS = [
@@ -96,6 +95,16 @@ export default function CreateRoleScreen({ onCreated, onCancel }: CreateRoleScre
     void audio.play().catch(clearIfCurrent);
   }
 
+  function handleTogglePreview(e: React.MouseEvent, voice: string) {
+    e.stopPropagation();
+    setVoiceName(voice);
+    if (playingVoice === voice) {
+      stopPreview();
+    } else {
+      playPreview(languageCode, voice);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     stopPreview();
@@ -121,189 +130,232 @@ export default function CreateRoleScreen({ onCreated, onCancel }: CreateRoleScre
   }
 
   return (
-    <div>
-      <div className="page-intro">
-        <p className="section-label">Reusable Hiring Role</p>
-        <h1 className="headline-sm">
-          Create a role once.{' '}
-          <span className="headline-muted-inline">
-            Share one link with every applicant—Mach tailors each screen to their resume.
-          </span>
-        </h1>
+    <div className="role-create-wrap">
+      <div className="role-create-head">
+        <h1 className="headline-sm">New role</h1>
+        <p className="subtitle" style={{ marginTop: 6 }}>
+          Create a role once and share one link with every applicant. Mach tailors each screen to
+          their resume.
+        </p>
       </div>
 
-      <form className="frame" onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="role-title">Role Title</label>
-          <input
-            id="role-title"
-            type="text"
-            required
-            minLength={2}
-            maxLength={50}
-            placeholder="e.g. Backend Engineer"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+      <form className="role-create-grid" onSubmit={handleSubmit}>
+        {/* Left Structured Form Card */}
+        <div className="role-form-card">
+          {/* Section 1: Role details */}
+          <div className="role-form-section">
+            <h2 className="role-section-title">Role details</h2>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="role-title" className="field-label-clean">
+                Role title
+              </label>
+              <input
+                id="role-title"
+                type="text"
+                required
+                minLength={2}
+                maxLength={50}
+                placeholder="e.g. Backend Engineer"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Section 2: Interview settings */}
+          <div className="role-form-section">
+            <h2 className="role-section-title">Interview settings</h2>
+
+            <div className="setup-row">
+              <div className="field">
+                <label className="field-label-clean">Interview duration</label>
+                <div className="option-tile-row cols-2" role="radiogroup" aria-label="Interview duration">
+                  {DURATION_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={durationMinutes === opt.value}
+                      className={
+                        durationMinutes === opt.value ? 'option-tile active' : 'option-tile'
+                      }
+                      onClick={() => setDurationMinutes(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label-clean">Interview mode</label>
+                <div className="option-tile-row cols-2" role="radiogroup" aria-label="Interview mode">
+                  {TYPE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={interviewType === opt.value}
+                      className={
+                        interviewType === opt.value ? 'option-tile active' : 'option-tile'
+                      }
+                      onClick={() => setInterviewType(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="setup-row" style={{ marginTop: 4 }}>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label className="field-label-clean">Difficulty</label>
+                <div className="option-tile-row cols-3" role="radiogroup" aria-label="Difficulty">
+                  {DIFFICULTY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={difficulty === opt.value}
+                      className={difficulty === opt.value ? 'option-tile active' : 'option-tile'}
+                      onClick={() => setDifficulty(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="role-lang" className="field-label-clean">
+                  Interview language
+                </label>
+                <select
+                  id="role-lang"
+                  value={languageCode}
+                  onChange={(e) => {
+                    setLanguageCode(e.target.value);
+                    playPreview(e.target.value, voiceName);
+                  }}
+                >
+                  {LANGUAGE_OPTIONS.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Job context */}
+          <div className="role-form-section">
+            <h2 className="role-section-title">Job context</h2>
+
+            <div className="field">
+              <label htmlFor="role-jd" className="field-label-clean">
+                Job description
+              </label>
+              <textarea
+                id="role-jd"
+                rows={4}
+                required
+                minLength={20}
+                placeholder="Paste the job description, key responsibilities, and must-have skills..."
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="role-notes" className="field-label-clean">
+                Additional notes <span className="field-optional">Optional</span>
+              </label>
+              <textarea
+                id="role-notes"
+                rows={2}
+                maxLength={1500}
+                placeholder="e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct and trade-offs..."
+                value={additionalNotes}
+                onChange={(e) => setAdditionalNotes(e.target.value)}
+              />
+            </div>
+
+            {error && (
+              <p className="error-text" style={{ marginTop: 14, marginBottom: 0 }}>
+                {error}
+              </p>
+            )}
+          </div>
+
+          {/* Card Footer Actions */}
+          <div className="role-form-footer">
+            <button type="submit" className="btn-primary role-submit-btn" disabled={saving}>
+              <span>{saving ? 'Creating role...' : 'Create role & get link'}</span>
+            </button>
+
+            {onCancel && (
+              <button
+                type="button"
+                className="btn-ghost role-cancel-btn"
+                onClick={onCancel}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="setup-row">
-          <div className="field">
-            <label>Interview Duration</label>
-            <SegmentedControl
-              options={DURATION_OPTIONS}
-              value={String(durationMinutes) as '10' | '30'}
-              onChange={(next) => setDurationMinutes(Number(next) as InterviewDuration)}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview duration"
-            />
-          </div>
+        {/* Right Sticky Voice Sidebar Card */}
+        <aside className="role-voice-card">
+          <h2 className="role-section-title" style={{ marginBottom: 4 }}>
+            Interviewer voice
+          </h2>
+          <p className="subtitle" style={{ fontSize: '0.84rem', marginBottom: 16 }}>
+            Preview a voice before choosing it.
+          </p>
 
-          <div className="field">
-            <label>Interview Mode</label>
-            <SegmentedControl
-              options={TYPE_OPTIONS}
-              value={interviewType}
-              onChange={setInterviewType}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview mode"
-            />
-          </div>
-        </div>
-
-        <div className="setup-row">
-          <div className="field">
-            <label>Difficulty</label>
-            <SegmentedControl
-              options={DIFFICULTY_OPTIONS}
-              value={difficulty}
-              onChange={setDifficulty}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview difficulty"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="role-lang">Interview Language</label>
-            <select
-              id="role-lang"
-              value={languageCode}
-              onChange={(e) => {
-                setLanguageCode(e.target.value);
-                playPreview(e.target.value, voiceName);
-              }}
-            >
-              {LANGUAGE_OPTIONS.map((lang) => (
-                <option key={lang.value} value={lang.value}>
-                  {lang.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="field">
-          <label>
-            Interviewer Voice <span style={{ opacity: 0.6 }}>· Click to preview</span>
-          </label>
-          <div className="voice-grid" role="radiogroup" aria-label="Interviewer voice">
+          <div className="voice-stack" role="radiogroup" aria-label="Interviewer voice">
             {VOICE_OPTIONS.map((v) => {
               const isSelected = voiceName === v.value;
               const isPlaying = playingVoice === v.value;
               return (
-                <button
+                <div
                   key={v.value}
-                  type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  className={[
-                    'voice-card',
-                    isSelected ? 'selected' : '',
-                    isPlaying ? 'playing' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => {
-                    const wasPlayingSame = playingVoice === v.value;
-                    setVoiceName(v.value);
-                    if (wasPlayingSame) {
-                      stopPreview();
-                    } else {
-                      playPreview(languageCode, v.value);
+                  tabIndex={0}
+                  className={isSelected ? 'voice-row selected' : 'voice-row'}
+                  onClick={() => setVoiceName(v.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setVoiceName(v.value);
                     }
                   }}
                 >
-                  <span className="voice-card-text">
-                    <strong>{v.name}</strong>
-                    <small>{v.tone}</small>
-                  </span>
-                  <span className="voice-card-icon" aria-hidden="true">
-                    {isPlaying ? (
-                      <span className="voice-eq">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                    ) : (
-                      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                        <path d="M3 2.2v7.6a.6.6 0 0 0 .92.51l6.1-3.8a.6.6 0 0 0 0-1.02l-6.1-3.8A.6.6 0 0 0 3 2.2Z" />
-                      </svg>
-                    )}
-                  </span>
-                </button>
+                  <div className="voice-row-left">
+                    <span className="voice-radio-ring" aria-hidden="true" />
+                    <span className="voice-card-text">
+                      <strong>{v.name}</strong>
+                      <small>{v.tone}</small>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={isPlaying ? 'voice-preview-btn playing' : 'voice-preview-btn'}
+                    onClick={(e) => handleTogglePreview(e, v.value)}
+                  >
+                    {isPlaying ? 'Stop' : 'Preview'}
+                  </button>
+                </div>
               );
             })}
           </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor="role-jd">Job Description</label>
-          <textarea
-            id="role-jd"
-            rows={5}
-            required
-            minLength={20}
-            placeholder="Paste the job description, key responsibilities, and must-have skills..."
-            value={jobDescription}
-            onChange={(e) => setJobDescription(e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="role-notes">
-            Additional Notes <span style={{ opacity: 0.6 }}>(Optional)</span>
-          </label>
-          <textarea
-            id="role-notes"
-            rows={2}
-            maxLength={1500}
-            placeholder="e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct and trade-offs..."
-            value={additionalNotes}
-            onChange={(e) => setAdditionalNotes(e.target.value)}
-          />
-        </div>
-
-        {error && <p className="error-text">{error}</p>}
-
-        <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-          <button type="submit" className="btn-accent" disabled={saving}>
-            <span>{saving ? 'Creating role...' : 'Create Role & Get Link'}</span>
-            {!saving && (
-              <span className="arrow-nudge" aria-hidden="true">
-                →
-              </span>
-            )}
-          </button>
-
-          {onCancel && (
-            <button type="button" className="btn-ghost" onClick={onCancel} disabled={saving}>
-              Cancel
-            </button>
-          )}
-        </div>
+        </aside>
       </form>
     </div>
   );
