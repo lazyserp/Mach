@@ -8,22 +8,21 @@ import type {
   UserRole,
 } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
-import SegmentedControl from './SegmentedControl';
 
-const DURATION_OPTIONS = [
-  { value: '10' as const, label: '10 mins' },
-  { value: '30' as const, label: '30 mins' },
+const DURATION_OPTIONS: Array<{ value: InterviewDuration; label: string }> = [
+  { value: 10, label: '10 mins' },
+  { value: 30, label: '30 mins' },
 ];
 
-const TYPE_OPTIONS = [
-  { value: 'general' as const, label: 'Any Role' },
-  { value: 'technical' as const, label: 'Technical' },
+const TYPE_OPTIONS: Array<{ value: InterviewType; label: string }> = [
+  { value: 'general', label: 'Any Role' },
+  { value: 'technical', label: 'Technical' },
 ];
 
-const DIFFICULTY_OPTIONS = [
-  { value: 'foundational' as const, label: 'Foundational' },
-  { value: 'standard' as const, label: 'Standard' },
-  { value: 'bar_raiser' as const, label: 'Bar-Raiser' },
+const DIFFICULTY_OPTIONS: Array<{ value: InterviewDifficulty; label: string }> = [
+  { value: 'foundational', label: 'Foundational' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'bar_raiser', label: 'Bar-Raiser' },
 ];
 
 const VOICE_OPTIONS = [
@@ -32,10 +31,6 @@ const VOICE_OPTIONS = [
   { value: 'Fenrir', name: 'Fenrir', tone: 'Deep & steady' },
   { value: 'Aoede', name: 'Aoede', tone: 'Bright & clear' },
 ];
-
-function getVoicePreviewUrl(langCode: string, voice: string): string {
-  return `/voices/${langCode.toLowerCase()}/${voice.toLowerCase()}.wav`;
-}
 
 const LANGUAGE_OPTIONS = [
   { value: 'en-IN', label: 'English (India)' },
@@ -47,6 +42,10 @@ const LANGUAGE_OPTIONS = [
   { value: 'de-DE', label: 'German (Deutsch)' },
   { value: 'ja-JP', label: 'Japanese (日本語)' },
 ];
+
+function getVoicePreviewUrl(langCode: string, voice: string): string {
+  return `/voices/${langCode.toLowerCase()}/${voice.toLowerCase()}.wav`;
+}
 
 interface SetupScreenProps {
   role: UserRole;
@@ -100,7 +99,6 @@ export default function SetupScreen({
 
   function playPreview(lang: string, voice: string) {
     stopPreview();
-
     const audio = new Audio(getVoicePreviewUrl(lang, voice));
     previewAudioRef.current = audio;
     setPlayingVoice(voice);
@@ -117,36 +115,34 @@ export default function SetupScreen({
     void audio.play().catch(clearIfCurrent);
   }
 
-  function handleSelectVoice(option: (typeof VOICE_OPTIONS)[number]) {
-    const wasPlayingSame = playingVoice === option.value;
-    setVoiceName(option.value);
-
-    if (wasPlayingSame) {
+  function handlePreviewVoice(voice: string) {
+    setVoiceName(voice);
+    if (playingVoice === voice) {
       stopPreview();
       return;
     }
-
-    playPreview(languageCode, option.value);
+    playPreview(languageCode, voice);
   }
 
   function handleSelectLanguage(nextLang: string) {
     setLanguageCode(nextLang);
     playPreview(nextLang, voiceName);
   }
+
   async function handleResumeFile(file: File | undefined) {
-  if (!file) return;
-  setError('');
-  setUploadingResume(true);
-  try {
-    const res = await parseResume(file);
-    setResumeText(res.text);
-    setUploadedFileName(res.filename);
-  } catch (err) {
-    setError(err instanceof Error ? err.message : 'Failed to parse resume');
-  } finally {
-    setUploadingResume(false);
+    if (!file) return;
+    setError('');
+    setUploadingResume(true);
+    try {
+      const res = await parseResume(file);
+      setResumeText(res.text);
+      setUploadedFileName(res.filename);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to parse resume');
+    } finally {
+      setUploadingResume(false);
+    }
   }
-}
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -180,15 +176,15 @@ export default function SetupScreen({
     setLoading(false);
   }
 
-  let buttonText = 'Start Interview';
+  let buttonText = 'Start interview';
   if (loading) {
-    buttonText = 'Generating interview plan...';
+    buttonText = 'Preparing interview...';
   } else if (isRecruiter) {
-    buttonText = 'Generate Invite Link';
+    buttonText = 'Generate invite link';
   }
 
   return (
-    <div>
+    <div className="new-role-page">
       {loading && (
         <InterviewLoader
           eyebrow={isRecruiter ? 'Building Interview' : 'Preparing Session'}
@@ -201,244 +197,280 @@ export default function SetupScreen({
         />
       )}
 
-      <div className="page-intro">
-        <p className="section-label">
-          {isRecruiter ? 'New Candidate Interview' : 'New Practice Session'}
-        </p>
-        <h1 className="headline-sm">
-          {isRecruiter ? 'Create a tailored interview.' : 'Practice a live voice interview.'}{' '}
-          <span className="headline-muted-inline">
-            {isRecruiter
-              ? 'Mach probes the candidate on real resume claims.'
-              : 'Questions adapt to your JD, role, and resume.'}
-          </span>
+      <div className="new-role-header">
+        <h1 className="new-role-title">
+          {isRecruiter ? 'New interview' : 'New practice'}
         </h1>
+        <p className="new-role-subtitle">
+          {isRecruiter
+            ? 'Paste a job description and resume to create a tailored interview invite link.'
+            : 'Paste a job description and your resume. Mach tailors a live voice interview to you.'}
+        </p>
       </div>
 
-      <form className="frame" onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="name">
-            {isRecruiter ? 'Candidate Name' : 'Your Name'}
-          </label>
-          <input
-            id="name"
-            type="text"
-            required={isRecruiter}
-            placeholder="e.g. Aman Jha"
-            value={candidateName}
-            onChange={(e) => setCandidateName(e.target.value)}
-          />
-        </div>
+      <form className="new-role-layout" onSubmit={handleSubmit}>
+        <div className="new-role-card">
+          <section className="new-role-section">
+            <h2 className="new-role-section-title">
+              {isRecruiter ? 'Candidate details' : 'Your details'}
+            </h2>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="setup-name">
+                {isRecruiter ? 'Candidate name' : 'Your name'}
+              </label>
+              <input
+                id="setup-name"
+                type="text"
+                required={isRecruiter}
+                placeholder="e.g. Aman Jha"
+                value={candidateName}
+                onChange={(e) => setCandidateName(e.target.value)}
+              />
+            </div>
+          </section>
 
-        <div className="setup-row">
-          <div className="field">
-            <label>Interview Duration</label>
-            <SegmentedControl
-              options={DURATION_OPTIONS}
-              value={String(durationMinutes) as '10' | '30'}
-              onChange={(next) => setDurationMinutes(Number(next) as InterviewDuration)}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview duration"
-            />
-          </div>
+          <section className="new-role-section">
+            <h2 className="new-role-section-title">Interview settings</h2>
 
-          <div className="field">
-            <label>Interview Mode</label>
-            <SegmentedControl
-              options={TYPE_OPTIONS}
-              value={interviewType}
-              onChange={setInterviewType}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview mode"
-            />
-          </div>
-        </div>
+            <div className="role-settings-grid">
+              <div className="role-setting-group">
+                <label className="role-setting-label">Interview duration</label>
+                <div className="role-pill-row" role="radiogroup" aria-label="Interview duration">
+                  {DURATION_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={durationMinutes === opt.value}
+                      className={`role-pill${durationMinutes === opt.value ? ' active' : ''}`}
+                      onClick={() => setDurationMinutes(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-        <div className="setup-row">
-          <div className="field">
-            <label>Difficulty</label>
-            <SegmentedControl
-              options={DIFFICULTY_OPTIONS}
-              value={difficulty}
-              onChange={setDifficulty}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview difficulty"
-            />
-          </div>
+              <div className="role-setting-group">
+                <label className="role-setting-label">Interview mode</label>
+                <div className="role-pill-row" role="radiogroup" aria-label="Interview mode">
+                  {TYPE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={interviewType === opt.value}
+                      className={`role-pill${interviewType === opt.value ? ' active' : ''}`}
+                      onClick={() => setInterviewType(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <div className="field">
-            <label htmlFor="language">Interview Language</label>
-            <select
-              id="language"
-              value={languageCode}
-              onChange={(e) => handleSelectLanguage(e.target.value)}
+              <div className="role-setting-group">
+                <label className="role-setting-label">Difficulty</label>
+                <div className="role-pill-row" role="radiogroup" aria-label="Interview difficulty">
+                  {DIFFICULTY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={difficulty === opt.value}
+                      className={`role-pill${difficulty === opt.value ? ' active' : ''}`}
+                      onClick={() => setDifficulty(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="role-setting-group">
+                <label className="role-setting-label" htmlFor="setup-lang">
+                  Interview language
+                </label>
+                <select
+                  id="setup-lang"
+                  className="role-select"
+                  value={languageCode}
+                  onChange={(e) => handleSelectLanguage(e.target.value)}
+                >
+                  {LANGUAGE_OPTIONS.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section className="new-role-section">
+            <h2 className="new-role-section-title">Job context &amp; resume</h2>
+
+            <div className="field">
+              <label htmlFor="setup-jd">Job description</label>
+              <textarea
+                id="setup-jd"
+                rows={4}
+                required
+                minLength={20}
+                placeholder="Paste the job description, key responsibilities, and must-have skills..."
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="setup-resume">
+                {isRecruiter ? "Candidate's resume" : 'Your resume'}
+              </label>
+
+              <label
+                className={[
+                  'upload-zone',
+                  isDragging ? 'dragging' : '',
+                  uploadedFileName ? 'has-file' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  void handleResumeFile(e.dataTransfer.files?.[0]);
+                }}
+              >
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt"
+                  hidden
+                  disabled={uploadingResume}
+                  onChange={(e) => {
+                    void handleResumeFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <span className="upload-zone-title">
+                  {uploadingResume
+                    ? 'Extracting resume text...'
+                    : uploadedFileName
+                      ? `Loaded: ${uploadedFileName} · Click or drop to replace`
+                      : 'Drop PDF or DOCX resume here, or click to browse'}
+                </span>
+                <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
+              </label>
+
+              <div className="upload-or-divider" aria-hidden="true">
+                <span>or paste text</span>
+              </div>
+
+              <textarea
+                id="setup-resume"
+                rows={5}
+                required
+                minLength={20}
+                placeholder="Paste resume highlights and projects (or upload a file above to auto-fill)..."
+                value={resumeText}
+                onChange={(e) => setResumeText(e.target.value)}
+              />
+            </div>
+
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="setup-notes">
+                Additional notes <span className="optional-tag">Optional</span>
+              </label>
+              <textarea
+                id="setup-notes"
+                rows={2}
+                maxLength={1500}
+                placeholder={
+                  isRecruiter
+                    ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct...'
+                    : 'e.g. Focus more on backend projects or behavioral questions...'
+                }
+                value={additionalNotes}
+                onChange={(e) => setAdditionalNotes(e.target.value)}
+              />
+            </div>
+          </section>
+
+          {error && (
+            <div className="new-role-error-wrap">
+              <p className="error-text">{error}</p>
+            </div>
+          )}
+
+          <div className="new-role-footer">
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={loading || uploadingResume}
             >
-              {LANGUAGE_OPTIONS.map((lang) => (
-                <option key={lang.value} value={lang.value}>
-                  {lang.label}
-                </option>
-              ))}
-            </select>
+              <span>{buttonText}</span>
+            </button>
+            {onCancel && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={onCancel}
+                disabled={loading}
+              >
+                Cancel
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="field">
-          <label>
-            Interviewer Voice <span style={{ opacity: 0.6 }}>· Click to preview</span>
-          </label>
-          <div className="voice-grid" role="radiogroup" aria-label="Interviewer voice">
+        <aside className="voice-sidebar-card">
+          <h2 className="voice-sidebar-title">Interviewer voice</h2>
+          <p className="voice-sidebar-sub">Preview a voice before choosing it.</p>
+
+          <div className="voice-radio-list" role="radiogroup" aria-label="Interviewer voice">
             {VOICE_OPTIONS.map((v) => {
               const isSelected = voiceName === v.value;
               const isPlaying = playingVoice === v.value;
               return (
-                <button
+                <div
                   key={v.value}
-                  type="button"
                   role="radio"
+                  tabIndex={0}
                   aria-checked={isSelected}
-                  className={[
-                    'voice-card',
-                    isSelected ? 'selected' : '',
-                    isPlaying ? 'playing' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => handleSelectVoice(v)}
+                  className={`voice-radio-card${isSelected ? ' selected' : ''}`}
+                  onClick={() => setVoiceName(v.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setVoiceName(v.value);
+                    }
+                  }}
                 >
-                  <span className="voice-card-text">
+                  <span className={`voice-radio-dot${isSelected ? ' checked' : ''}`} />
+                  <div className="voice-radio-info">
                     <strong>{v.name}</strong>
                     <small>{v.tone}</small>
-                  </span>
-                  <span className="voice-card-icon" aria-hidden="true">
-                    {isPlaying ? (
-                      <span className="voice-eq">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                    ) : (
-                      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                        <path d="M3 2.2v7.6a.6.6 0 0 0 .92.51l6.1-3.8a.6.6 0 0 0 0-1.02l-6.1-3.8A.6.6 0 0 0 3 2.2Z" />
-                      </svg>
-                    )}
-                  </span>
-                </button>
+                  </div>
+                  <button
+                    type="button"
+                    className={`voice-preview-btn${isPlaying ? ' playing' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePreviewVoice(v.value);
+                    }}
+                  >
+                    {isPlaying ? 'Stop' : 'Preview'}
+                  </button>
+                </div>
               );
             })}
           </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor="jd">Target Role / Job Description</label>
-          <textarea
-            id="jd"
-            rows={4}
-            required
-            minLength={20}
-            placeholder="Paste the job description..."
-            value={jobDescription}
-            onChange={(e) => setJobDescription(e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="resume">
-            {isRecruiter ? "Candidate's Resume" : 'Your Resume'}
-          </label>
-
-          <label
-            className={[
-              'upload-zone',
-              isDragging ? 'dragging' : '',
-              uploadedFileName ? 'has-file' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              void handleResumeFile(e.dataTransfer.files?.[0]);
-            }}
-          >
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt"
-              hidden
-              disabled={uploadingResume}
-              onChange={(e) => {
-                void handleResumeFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <span className="upload-zone-title">
-              {uploadingResume
-                ? 'Extracting resume text...'
-                : uploadedFileName
-                  ? `Loaded: ${uploadedFileName} · Click or drop to replace`
-                  : 'Drop PDF or DOCX resume here, or click to browse'}
-            </span>
-            <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
-          </label>
-
-          <div className="upload-or-divider" aria-hidden="true">
-            <span>or paste text</span>
-          </div>
-
-          <textarea
-            id="resume"
-            rows={5}
-            required
-            minLength={20}
-            placeholder="Paste resume highlights and projects (or upload a file above to auto-fill)..."
-            value={resumeText}
-            onChange={(e) => setResumeText(e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="notes">
-            Additional Notes <span style={{ opacity: 0.6 }}>(Optional)</span>
-          </label>
-          <textarea
-            id="notes"
-            rows={2}
-            maxLength={1500}
-            placeholder={
-              isRecruiter
-                ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct and trade-offs...'
-                : 'e.g. Focus more on system design trade-offs or behavioral leadership questions...'
-            }
-            value={additionalNotes}
-            onChange={(e) => setAdditionalNotes(e.target.value)}
-          />
-        </div>
-
-        {error && <p className="error-text">{error}</p>}
-
-        <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-          <button type="submit" className="btn-accent" disabled={loading}>
-            <span>{buttonText}</span>
-            {!loading && (
-              <span className="arrow-nudge" aria-hidden="true">
-                →
-              </span>
-            )}
-          </button>
-
-          {onCancel && (
-            <button type="button" className="btn-ghost" onClick={onCancel} disabled={loading}>
-              Cancel
-            </button>
-          )}
-        </div>
+        </aside>
       </form>
     </div>
   );

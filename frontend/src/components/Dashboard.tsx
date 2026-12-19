@@ -14,7 +14,6 @@ import type {
   User,
 } from '../types/interview';
 import CreateRoleScreen from './CreateRoleScreen';
-import SegmentedControl from './SegmentedControl';
 import SetupScreen from './SetupScreen';
 
 interface DashboardProps {
@@ -23,11 +22,6 @@ interface DashboardProps {
   onOpenReport: (interviewId: string) => void;
   onLogout: () => void;
 }
-
-const CANDIDATE_TABS = [
-  { value: 'practice' as const, label: 'Practice' },
-  { value: 'reports' as const, label: 'Reports' },
-];
 
 const PAGE_SIZE = 6;
 
@@ -912,34 +906,50 @@ export default function Dashboard({
 
   return (
     <div className="page-shell">
-      <header className="nav-header">
-        <div className="nav-left">
-          <div className="brand">
-            Mach<span className="brand-dot">.</span>
-          </div>
-        </div>
+      <header className="recruiter-topbar">
+        <div className="recruiter-topbar-inner">
+          <div className="recruiter-topbar-left">
+            <div className="brand">
+              Mach<span className="brand-dot">.</span>
+            </div>
 
-        <nav className="nav-center" aria-label="Candidate navigation">
-          <SegmentedControl
-            options={CANDIDATE_TABS}
-            value={candidateTab === 'reports' ? 'reports' : 'practice'}
-            onChange={(next) => setCandidateTab(next)}
-            variant="dark"
-            ariaLabel="Candidate workspace views"
-          />
-        </nav>
-
-        <div className="nav-right">
-          <div className="avatar-badge" title={user.full_name}>
-            <span>{initial}</span>
+            <nav className="recruiter-nav-links" aria-label="Candidate navigation">
+              <button
+                type="button"
+                className={`recruiter-nav-link${candidateTab === 'practice' ? ' active' : ''}`}
+                onClick={() => setCandidateTab('practice')}
+              >
+                Practice
+              </button>
+              <button
+                type="button"
+                className={`recruiter-nav-link${candidateTab === 'reports' ? ' active' : ''}`}
+                onClick={() => setCandidateTab('reports')}
+              >
+                Reports
+              </button>
+              <button
+                type="button"
+                className={`recruiter-nav-link${candidateTab === 'new' ? ' active' : ''}`}
+                onClick={() => setCandidateTab('new')}
+              >
+                New Practice
+              </button>
+            </nav>
           </div>
-          <button type="button" className="btn-ghost" onClick={onLogout}>
-            Sign out
-          </button>
+
+          <div className="nav-right">
+            <div className="avatar-badge avatar-soft" title={user.full_name}>
+              <span>{initial}</span>
+            </div>
+            <button type="button" className="btn-ghost" onClick={onLogout}>
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="container">
+      <main className="container container-recruiter">
         {candidateTab === 'new' ? (
           <div key="candidate-new" className="stage-swap">
             <SetupScreen
@@ -964,7 +974,7 @@ export default function Dashboard({
 
               <button
                 type="button"
-                className="btn-accent"
+                className="btn-primary"
                 onClick={() => setCandidateTab('new')}
               >
                 <span>+ New Practice</span>

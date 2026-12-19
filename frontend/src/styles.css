@@ -2383,12 +2383,17 @@ button:hover:not(:disabled) .arrow-nudge {
   align-items: center;
   background: transparent;
   border: none;
+  outline: none;
   padding: 0 2px;
   font-size: 0.86rem;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
   transition: color 160ms ease;
+}
+
+.recruiter-nav-link:focus-visible {
+  color: var(--crimson);
 }
 
 .recruiter-nav-link:hover {
