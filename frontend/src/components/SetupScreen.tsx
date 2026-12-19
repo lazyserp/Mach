@@ -27,11 +27,15 @@ const DIFFICULTY_OPTIONS = [
 ];
 
 const VOICE_OPTIONS = [
-  { value: 'Kore', name: 'Kore', tone: 'Calm & crisp', previewUrl: '/voices/kore.wav' },
-  { value: 'Puck', name: 'Puck', tone: 'Warm & natural', previewUrl: '/voices/puck.wav' },
-  { value: 'Fenrir', name: 'Fenrir', tone: 'Deep & steady', previewUrl: '/voices/fenrir.wav' },
-  { value: 'Aoede', name: 'Aoede', tone: 'Bright & clear', previewUrl: '/voices/aoede.wav' },
+  { value: 'Kore', name: 'Kore', tone: 'Calm & crisp' },
+  { value: 'Puck', name: 'Puck', tone: 'Warm & natural' },
+  { value: 'Fenrir', name: 'Fenrir', tone: 'Deep & steady' },
+  { value: 'Aoede', name: 'Aoede', tone: 'Bright & clear' },
 ];
+
+function getVoicePreviewUrl(langCode: string, voice: string): string {
+  return `/voices/${langCode.toLowerCase()}/${voice.toLowerCase()}.wav`;
+}
 
 const LANGUAGE_OPTIONS = [
   { value: 'en-IN', label: 'English (India)' },
@@ -91,18 +95,12 @@ export default function SetupScreen({
     };
   }, []);
 
-  function handleSelectVoice(option: (typeof VOICE_OPTIONS)[number]) {
-    const wasPlayingSame = playingVoice === option.value;
-    setVoiceName(option.value);
+  function playPreview(lang: string, voice: string) {
     stopPreview();
 
-    if (wasPlayingSame) {
-      return;
-    }
-
-    const audio = new Audio(option.previewUrl);
+    const audio = new Audio(getVoicePreviewUrl(lang, voice));
     previewAudioRef.current = audio;
-    setPlayingVoice(option.value);
+    setPlayingVoice(voice);
 
     const clearIfCurrent = () => {
       if (previewAudioRef.current === audio) {
@@ -114,6 +112,23 @@ export default function SetupScreen({
     audio.addEventListener('ended', clearIfCurrent);
     audio.addEventListener('error', clearIfCurrent);
     void audio.play().catch(clearIfCurrent);
+  }
+
+  function handleSelectVoice(option: (typeof VOICE_OPTIONS)[number]) {
+    const wasPlayingSame = playingVoice === option.value;
+    setVoiceName(option.value);
+
+    if (wasPlayingSame) {
+      stopPreview();
+      return;
+    }
+
+    playPreview(languageCode, option.value);
+  }
+
+  function handleSelectLanguage(nextLang: string) {
+    setLanguageCode(nextLang);
+    playPreview(nextLang, voiceName);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -242,7 +257,7 @@ export default function SetupScreen({
             <select
               id="language"
               value={languageCode}
-              onChange={(e) => setLanguageCode(e.target.value)}
+              onChange={(e) => handleSelectLanguage(e.target.value)}
             >
               {LANGUAGE_OPTIONS.map((lang) => (
                 <option key={lang.value} value={lang.value}>
