@@ -16,12 +16,13 @@ logger = logging.getLogger("mach.live_bridge")
 
 
 def build_live_tools() -> list[types.Tool]:
-    """Send Gemini a typed menu of the Python methods it is allowed to trigger."""
+    """Send Gemini a typed menu of non-blocking Python tools (zero dead-air audio freeze)."""
     return [
         types.Tool(
             function_declarations=[
                 types.FunctionDeclaration(
                     name="advance_question",
+                    behavior=types.Behavior.NON_BLOCKING,
                     description=(
                         "Call after the candidate answers the current topic (and any dynamic "
                         "follow-ups you asked) to save notes and get the next interview topic."
@@ -39,9 +40,10 @@ def build_live_tools() -> list[types.Tool]:
                 ),
                 types.FunctionDeclaration(
                     name="end_interview",
+                    behavior=types.Behavior.NON_BLOCKING,
                     description=(
-                        "Call ONLY after advance_question returns has_next=false and you "
-                        "have thanked the candidate warmly."
+                        "Call ONLY after advance_question returns has_next=false (or time is up) "
+                        "and you have thanked the candidate warmly."
                     ),
                     parameters=types.Schema(
                         type=types.Type.OBJECT,
@@ -59,8 +61,11 @@ def build_live_tools() -> list[types.Tool]:
     ]
 
 
-def build_live_config(interview: InterviewSession) -> types.LiveConnectConfig:
-    """Build the opening WebSocket handshake config for Gemini Live."""
+def build_live_config(
+    interview: InterviewSession,
+    resumption_handle: str | None = None,
+) -> types.LiveConnectConfig:
+    """Build the Gemini Live WebSocket handshake config with VAD, compression & resumption."""
     speech_kwargs: dict = {
         "voice_config": types.VoiceConfig(
             prebuilt_voice_config=types.PrebuiltVoiceConfig(
@@ -80,6 +85,21 @@ def build_live_config(interview: InterviewSession) -> types.LiveConnectConfig:
         tools=build_live_tools(),
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
+        realtime_input_config=types.RealtimeInputConfig(
+            automatic_activity_detection=types.AutomaticActivityDetection(
+                disabled=False,
+                start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
+                end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
+                prefix_padding_ms=250,
+                silence_duration_ms=1400,
+            )
+        ),
+        # Enables continuous >15 min audio sessions (required for 30-min interviews)
+        context_window_compression=types.ContextWindowCompressionConfig(
+            sliding_window=types.SlidingWindow()
+        ),
+        # Enables seamless transparent reconnection on GoAway (~10 min WS refresh)
+        session_resumption=types.SessionResumptionConfig(handle=resumption_handle),
     )
 
 
@@ -110,7 +130,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     await websocket.accept()
 
     plan = InterviewPlan.model_validate(record["plan"])
-    interview = InterviewSession(interview_id, plan)
+    duration_minutes = int(record.get("duration_minutes") or 10)
+    interview = InterviewSession(interview_id, plan, duration_minutes=duration_minutes)
 
     db.save_interview_results(
         interview_id=interview_id,
@@ -120,11 +141,39 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         integrity_events=[],
     )
 
-    mic_enabled = asyncio.Event()
-    mic_enabled.set()
     stop_event = asyncio.Event()
+    resumption_handle: str | None = None
+    active_model_session = None
+    session_ready_sent = False
 
-    async def browser_to_model(model_session) -> None:
+    async def handle_tool_calls(model_session, tool_call) -> None:
+        responses: list[types.FunctionResponse] = []
+        for fc in tool_call.function_calls:
+            args = fc.args or {}
+            if fc.name == "advance_question":
+                result = interview.advance_question(args.get("answer_summary", ""))
+                await _safe_send_json(
+                    websocket,
+                    {"type": "progress", "progress": interview.get_progress()},
+                )
+            elif fc.name == "end_interview":
+                result = interview.end_interview(args.get("closing_note", ""))
+            else:
+                result = {"error": f"Unknown tool: {fc.name}"}
+
+            responses.append(
+                types.FunctionResponse(
+                    id=fc.id,
+                    name=fc.name,
+                    response={"result": result},
+                    scheduling=types.FunctionResponseScheduling.WHEN_IDLE,
+                )
+            )
+
+        await model_session.send_tool_response(function_responses=responses)
+
+    async def browser_to_model() -> None:
+        """Persistent browser reader across transparent upstream session resumptions."""
         try:
             while not stop_event.is_set():
                 msg = await websocket.receive()
@@ -132,10 +181,19 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     stop_event.set()
                     return
 
-                if msg.get("bytes") and mic_enabled.is_set():
-                    await model_session.send_realtime_input(
-                        audio=types.Blob(data=msg["bytes"], mime_type="audio/pcm;rate=16000")
-                    )
+                if msg.get("bytes"):
+                    session = active_model_session
+                    if session is not None:
+                        try:
+                            await session.send_realtime_input(
+                                audio=types.Blob(
+                                    data=msg["bytes"],
+                                    mime_type="audio/pcm;rate=16000",
+                                )
+                            )
+                        except Exception:
+                            # Upstream may be reconnecting via session resumption; drop frame safely
+                            pass
                 elif msg.get("text"):
                     event = json.loads(msg["text"])
                     if event.get("type") == "end_call":
@@ -153,36 +211,53 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             logger.exception("browser_to_model error: %s", exc)
             stop_event.set()
 
-    async def handle_tool_calls(model_session, tool_call) -> None:
-        mic_enabled.clear()
+    async def time_keeper() -> None:
+        """Runs across the full interview lifetime (survives upstream resumptions)."""
+        total_seconds = duration_minutes * 60
+        warn_at = max(30, total_seconds - 60)
+
         try:
-            responses: list[types.FunctionResponse] = []
-            for fc in tool_call.function_calls:
-                args = fc.args or {}
-                if fc.name == "advance_question":
-                    result = interview.advance_question(args.get("answer_summary", ""))
-                    await _safe_send_json(
-                        websocket,
-                        {"type": "progress", "progress": interview.get_progress()},
+            await asyncio.wait_for(stop_event.wait(), timeout=warn_at)
+            return
+        except asyncio.TimeoutError:
+            pass
+
+        if not stop_event.is_set() and not interview.is_finished:
+            session = active_model_session
+            if session is not None:
+                try:
+                    await session.send_client_content(
+                        turns=types.Content(
+                            role="user",
+                            parts=[
+                                types.Part(
+                                    text=(
+                                        "[System time update: roughly 1 minute remaining in this "
+                                        f"{duration_minutes}-minute interview. Finish the current "
+                                        "topic naturally, thank the candidate warmly, and call end_interview.]"
+                                    )
+                                )
+                            ],
+                        ),
+                        turn_complete=False,
                     )
-                elif fc.name == "end_interview":
-                    result = interview.end_interview(args.get("closing_note", ""))
-                else:
-                    result = {"error": f"Unknown tool: {fc.name}"}
+                except Exception as exc:
+                    logger.warning("Failed to send 1-min wrap-up nudge: %s", exc)
 
-                responses.append(
-                    types.FunctionResponse(
-                        id=fc.id,
-                        name=fc.name,
-                        response={"result": result},
-                    )
-                )
+        # Wait remaining time + 15s grace so Mach can complete its closing sentence
+        remaining_with_grace = max(15, (total_seconds - warn_at) + 15)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=remaining_with_grace)
+            return
+        except asyncio.TimeoutError:
+            pass
 
-            await model_session.send_tool_response(function_responses=responses)
-        finally:
-            mic_enabled.set()
+        if not stop_event.is_set() and not interview.is_finished:
+            interview.end_interview("Interview time limit reached.")
+            stop_event.set()
 
-    async def model_to_browser(model_session) -> None:
+    async def run_model_loop(model_session, reconnect_event: asyncio.Event) -> None:
+        nonlocal resumption_handle
         candidate_buf: list[str] = []
         mach_buf: list[str] = []
 
@@ -200,14 +275,29 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             )
 
         try:
-            while not stop_event.is_set():
+            while not stop_event.is_set() and not reconnect_event.is_set():
                 async for response in model_session.receive():
+                    if response.session_resumption_update:
+                        update = response.session_resumption_update
+                        if update.resumable and update.new_handle:
+                            resumption_handle = update.new_handle
+
+                    if response.go_away:
+                        logger.info(
+                            "Gemini Live GoAway received (time_left=%s); resuming seamlessly.",
+                            response.go_away.time_left,
+                        )
+                        await flush_turn("candidate", candidate_buf)
+                        await flush_turn("mach", mach_buf)
+                        reconnect_event.set()
+                        return
+
                     if response.tool_call:
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
                         await handle_tool_calls(model_session, response.tool_call)
                         if interview.is_finished:
-                            await asyncio.sleep(2.0)
+                            await asyncio.sleep(2.5)
                             stop_event.set()
                             return
                         continue
@@ -234,7 +324,6 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                             )
 
                     if sc.output_transcription and sc.output_transcription.text:
-                        # Finalize the candidate's turn as soon as Mach starts replying
                         await flush_turn("candidate", candidate_buf)
                         mach_buf.append(sc.output_transcription.text)
                         live_mach = "".join(mach_buf).strip()
@@ -257,50 +346,91 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
         except Exception as exc:
-            logger.exception("model_to_browser error: %s", exc)
-            stop_event.set()
+            await flush_turn("candidate", candidate_buf)
+            await flush_turn("mach", mach_buf)
+            if not stop_event.is_set() and resumption_handle:
+                logger.warning("Upstream Live stream interrupted (%s); attempting resume.", exc)
+                reconnect_event.set()
+            else:
+                logger.exception("model_to_browser error: %s", exc)
+                stop_event.set()
 
     client = genai.Client(
         api_key=settings.gemini_api_key,
         http_options={"api_version": "v1beta"},
     )
-    config = build_live_config(interview)
+
+    browser_task = asyncio.create_task(browser_to_model())
+    timer_task = asyncio.create_task(time_keeper())
 
     try:
-        async with client.aio.live.connect(
-            model=settings.gemini_live_model,
-            config=config,
-        ) as model_session:
-            await _safe_send_json(
-                websocket,
-                {
-                    "type": "session_ready",
-                    "interview_id": interview_id,
-                    "role_title": plan.role_title,
-                    "progress": interview.get_progress(),
-                },
-            )
+        max_resumes = 6
+        resume_count = 0
 
-            await model_session.send_client_content(
-                turns=types.Content(
-                    role="user",
-                    parts=[types.Part(text="Hi Mach, I am ready to begin the interview.")],
-                ),
-                turn_complete=True,
-            )
+        while not stop_event.is_set():
+            config = build_live_config(interview, resumption_handle=resumption_handle)
+            reconnect_event = asyncio.Event()
 
-            tasks = [
-                asyncio.create_task(browser_to_model(model_session)),
-                asyncio.create_task(model_to_browser(model_session)),
-            ]
-            try:
-                await stop_event.wait()
-            finally:
-                stop_event.set()
-                for task in tasks:
-                    task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
+            async with client.aio.live.connect(
+                model=settings.gemini_live_model,
+                config=config,
+            ) as model_session:
+                active_model_session = model_session
+
+                if not session_ready_sent:
+                    session_ready_sent = True
+                    await _safe_send_json(
+                        websocket,
+                        {
+                            "type": "session_ready",
+                            "interview_id": interview_id,
+                            "role_title": plan.role_title,
+                            "duration_minutes": duration_minutes,
+                            "progress": interview.get_progress(),
+                        },
+                    )
+                    await model_session.send_client_content(
+                        turns=types.Content(
+                            role="user",
+                            parts=[types.Part(text="Hi Mach, I am ready to begin the interview.")],
+                        ),
+                        turn_complete=True,
+                    )
+
+                model_task = asyncio.create_task(run_model_loop(model_session, reconnect_event))
+                stop_waiter = asyncio.create_task(stop_event.wait())
+                reconnect_waiter = asyncio.create_task(reconnect_event.wait())
+
+                try:
+                    await asyncio.wait(
+                        [stop_waiter, reconnect_waiter],
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    active_model_session = None
+                    for t in (model_task, stop_waiter, reconnect_waiter):
+                        if not t.done():
+                            t.cancel()
+                    await asyncio.gather(
+                        model_task, stop_waiter, reconnect_waiter, return_exceptions=True
+                    )
+
+            if stop_event.is_set():
+                break
+
+            if reconnect_event.is_set() and resumption_handle and resume_count < max_resumes:
+                resume_count += 1
+                logger.info("Resuming Gemini Live session (%d/%d)...", resume_count, max_resumes)
+                continue
+
+            break
     finally:
+        stop_event.set()
+        for t in (browser_task, timer_task):
+            if not t.done():
+                t.cancel()
+        await asyncio.gather(browser_task, timer_task, return_exceptions=True)
+
         scorecard = None
         if interview.transcript:
             try:
