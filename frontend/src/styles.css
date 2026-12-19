@@ -507,6 +507,24 @@ body {
   margin-bottom: 16px;
 }
 
+.setup-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.setup-row .seg-control.full {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .setup-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
 label {
   display: block;
   font-family: var(--font-mono);

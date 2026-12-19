@@ -3,14 +3,8 @@ from typing import Any
 from google import genai
 
 from app.core.config import settings
+from app.modes import get_mode
 from app.schemas.interview import InterviewPlan
-
-RUBRIC_LEVELS = [
-    "Missing or incorrect understanding.",
-    "Surface-level or vague; lacks concrete technical details.",
-    "Solid practical understanding with clear explanation.",
-    "Deep mastery with concrete tradeoffs, edge cases, and ownership.",
-]
 
 
 def _format_transcript(transcript: list[dict[str, Any]]) -> str:
@@ -27,9 +21,15 @@ def score_interview(
     transcript: list[dict[str, Any]],
     answer_notes: list[dict[str, Any]] | None = None,
     integrity_events: list[dict[str, Any]] | None = None,
+    interview_type: str = "general",
+    difficulty: str = "standard",
+    additional_notes: str = "",
 ) -> dict[str, Any]:
     if not settings.gemini_api_key:
         raise ValueError("GEMINI_API_KEY is not set in .env")
+
+    mode_cfg = get_mode(interview_type)
+    rubric_levels = list(mode_cfg.rubric_levels)
 
     client = genai.Client(
         api_key=settings.gemini_api_key,
@@ -44,34 +44,45 @@ def score_interview(
         ]
         notes_block = "\n\nINTERVIEWER NOTES:\n" + "\n".join(notes_lines)
 
+    recruiter_guidance = ""
+    cleaned_notes = additional_notes.strip()
+    if cleaned_notes:
+        recruiter_guidance = (
+            f"\n\nRECRUITER EVALUATION NOTES (RESPECT THESE WHEN SCORING):\n{cleaned_notes}"
+        )
+
     eval_input = (
         f"ROLE: {plan.role_title}\n"
-        f"CANDIDATE SUMMARY: {plan.candidate_summary}\n\n"
+        f"INTERVIEW MODE: {mode_cfg.label}\n"
+        f"DIFFICULTY BAR: {difficulty}\n"
+        f"CANDIDATE SUMMARY: {plan.candidate_summary}"
+        f"{recruiter_guidance}\n\n"
         f"INTERVIEW TRANSCRIPT:\n{_format_transcript(transcript)}"
         f"{notes_block}"
+    )
+
+    notes_hint = (
+        " Respect the recruiter evaluation notes provided in the input."
+        if cleaned_notes
+        else ""
     )
 
     questions: dict[str, Any] = {}
     for idx, criterion in enumerate(plan.rubric_criteria):
         questions[f"rubric_{idx}"] = {
             "type": "score",
-            "instructions": f"Rate the candidate strictly on: {criterion}",
-            "criteria": RUBRIC_LEVELS,
+            "instructions": f"Rate the candidate calibrated to a '{difficulty}' bar on: {criterion}.{notes_hint}",
+            "criteria": rubric_levels,
         }
 
     questions["concrete_examples"] = {
         "type": "noul",
-        "instructions": "Did the candidate back up answers with concrete technical details instead of vague buzzwords?",
+        "instructions": mode_cfg.concrete_examples_prompt,
     }
     questions["hiring_decision"] = {
         "type": "choice",
-        "instructions": f"Overall screening recommendation for {plan.role_title}.",
-        "criteria": {
-            "strong_hire": "Consistently strong technical depth, clear ownership, and sharp communication.",
-            "hire": "Solid fundamentals and practical ability; ready to advance to final rounds.",
-            "lean_no_hire": "Notable gaps in depth or clarity; below the hiring bar for this role.",
-            "no_hire": "Unable to demonstrate core required skills or gave mostly vague/incorrect answers.",
-        },
+        "instructions": f"Overall screening recommendation for {plan.role_title} ({difficulty} bar).{notes_hint}",
+        "criteria": mode_cfg.decision_criteria,
     }
 
     result = client.decisions.create(
@@ -80,7 +91,7 @@ def score_interview(
         questions=questions,
     )
 
-    max_level = len(RUBRIC_LEVELS) - 1
+    max_level = len(rubric_levels) - 1
     rubric_scores: list[dict[str, Any]] = []
     for idx, criterion in enumerate(plan.rubric_criteria):
         ans = result.answers[f"rubric_{idx}"]

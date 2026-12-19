@@ -1,16 +1,34 @@
 from datetime import datetime, timezone
 from typing import Any
 
+from app.modes import get_mode
 from app.schemas.interview import InterviewPlan, InterviewQuestion
+
+DIFFICULTY_PROBING: dict[str, str] = {
+    "foundational": "Keep probing encouraging and focused on core clarity and learning mindset.",
+    "standard": "Probe practical ownership, clear reasoning, and real trade-offs.",
+    "bar_raiser": "Hold a high bar: press politely on edge cases, failure modes, and hard trade-offs.",
+}
 
 
 class InterviewSession:
     """Per-interview state machine shared between the WebSocket bridge and Gemini Live tools."""
 
-    def __init__(self, interview_id: str, plan: InterviewPlan, duration_minutes: int = 10):
+    def __init__(
+        self,
+        interview_id: str,
+        plan: InterviewPlan,
+        duration_minutes: int = 10,
+        interview_type: str = "general",
+        difficulty: str = "standard",
+        additional_notes: str = "",
+    ):
         self.interview_id = interview_id
         self.plan = plan
         self.duration_minutes = duration_minutes
+        self.interview_type = interview_type
+        self.difficulty = difficulty
+        self.additional_notes = additional_notes.strip()
         self.current_q_index = 0
         self.answer_notes: list[dict[str, str]] = []
         self.transcript: list[dict[str, str]] = []
@@ -37,9 +55,19 @@ class InterviewSession:
         if not first_q:
             raise ValueError("InterviewPlan has no questions")
 
+        mode_cfg = get_mode(self.interview_type)
+        probing_note = DIFFICULTY_PROBING.get(self.difficulty, DIFFICULTY_PROBING["standard"])
+        custom_notes_block = ""
+        if self.additional_notes:
+            custom_notes_block = (
+                f"\n\nSPECIAL INTERVIEWER NOTES (FOLLOW CLOSELY):\n{self.additional_notes}"
+            )
+
         return f"""
-You are Mach, a sharp, warm, experienced hiring manager conducting a {self.duration_minutes}-minute live voice interview for: {self.plan.role_title}.
+You are Mach. {mode_cfg.interviewer_persona}
+You are conducting a {self.duration_minutes}-minute live voice interview ({mode_cfg.label}) for: {self.plan.role_title}.
 Candidate summary: {self.plan.candidate_summary}
+Calibration: {probing_note}{custom_notes_block}
 
 OPENING:
 Greet the candidate briefly like a real person (1 short sentence), then naturally ask ONLY this first question:

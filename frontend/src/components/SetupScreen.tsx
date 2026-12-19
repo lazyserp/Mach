@@ -1,12 +1,36 @@
 import { useState } from 'react';
 import { createInterview } from '../lib/api';
-import type { CreateInterviewResponse, InterviewDuration, UserRole } from '../types/interview';
+import type {
+  CreateInterviewResponse,
+  InterviewDifficulty,
+  InterviewDuration,
+  InterviewType,
+  UserRole,
+} from '../types/interview';
 import InterviewLoader from './InterviewLoader';
 import SegmentedControl from './SegmentedControl';
 
 const DURATION_OPTIONS = [
   { value: '10' as const, label: '10 mins' },
   { value: '30' as const, label: '30 mins' },
+];
+
+const TYPE_OPTIONS = [
+  { value: 'general' as const, label: 'Any Role' },
+  { value: 'technical' as const, label: 'Technical' },
+];
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'foundational' as const, label: 'Foundational' },
+  { value: 'standard' as const, label: 'Standard' },
+  { value: 'bar_raiser' as const, label: 'Bar-Raiser' },
+];
+
+const VOICE_OPTIONS = [
+  { value: 'Kore', label: 'Kore — Calm & crisp' },
+  { value: 'Puck', label: 'Puck — Warm & conversational' },
+  { value: 'Fenrir', label: 'Fenrir — Deep & steady' },
+  { value: 'Aoede', label: 'Aoede — Bright & articulate' },
 ];
 
 interface SetupScreenProps {
@@ -25,8 +49,12 @@ export default function SetupScreen({
   const isRecruiter = role === 'recruiter';
   const [candidateName, setCandidateName] = useState(isRecruiter ? '' : defaultName);
   const [durationMinutes, setDurationMinutes] = useState<InterviewDuration>(10);
+  const [interviewType, setInterviewType] = useState<InterviewType>('general');
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty>('standard');
+  const [voiceName, setVoiceName] = useState('Kore');
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
+  const [additionalNotes, setAdditionalNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,6 +70,10 @@ export default function SetupScreen({
         mode: isRecruiter ? 'recruiter' : 'practice',
         candidate_name: candidateName,
         duration_minutes: durationMinutes,
+        interview_type: interviewType,
+        difficulty,
+        voice_name: voiceName,
+        additional_notes: additionalNotes.trim(),
       });
 
       onCreated(res, candidateName.trim() || 'Candidate');
@@ -82,11 +114,11 @@ export default function SetupScreen({
           {isRecruiter ? 'New Candidate Screen' : 'New Practice Session'}
         </p>
         <h1 className="headline-sm">
-          {isRecruiter ? 'Create a tailored interview.' : 'Practice a live technical screen.'}{' '}
+          {isRecruiter ? 'Create a tailored interview.' : 'Practice a live voice interview.'}{' '}
           <span className="headline-muted-inline">
             {isRecruiter
               ? 'Mach probes the candidate on real resume claims.'
-              : 'Questions adapt to your JD and resume.'}
+              : 'Questions adapt to your JD, role, and resume.'}
           </span>
         </h1>
       </div>
@@ -106,15 +138,59 @@ export default function SetupScreen({
           />
         </div>
 
-        <div className="field">
-          <label>Interview Duration</label>
-          <SegmentedControl
-            options={DURATION_OPTIONS}
-            value={String(durationMinutes) as '10' | '30'}
-            onChange={(next) => setDurationMinutes(Number(next) as InterviewDuration)}
-            variant="light"
-            ariaLabel="Interview duration"
-          />
+        <div className="setup-row">
+          <div className="field">
+            <label>Interview Duration</label>
+            <SegmentedControl
+              options={DURATION_OPTIONS}
+              value={String(durationMinutes) as '10' | '30'}
+              onChange={(next) => setDurationMinutes(Number(next) as InterviewDuration)}
+              variant="light"
+              fullWidth
+              ariaLabel="Interview duration"
+            />
+          </div>
+
+          <div className="field">
+            <label>Interview Mode</label>
+            <SegmentedControl
+              options={TYPE_OPTIONS}
+              value={interviewType}
+              onChange={setInterviewType}
+              variant="light"
+              fullWidth
+              ariaLabel="Interview mode"
+            />
+          </div>
+        </div>
+
+        <div className="setup-row">
+          <div className="field">
+            <label>Difficulty</label>
+            <SegmentedControl
+              options={DIFFICULTY_OPTIONS}
+              value={difficulty}
+              onChange={setDifficulty}
+              variant="light"
+              fullWidth
+              ariaLabel="Interview difficulty"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="voice">Interviewer Voice</label>
+            <select
+              id="voice"
+              value={voiceName}
+              onChange={(e) => setVoiceName(e.target.value)}
+            >
+              {VOICE_OPTIONS.map((v) => (
+                <option key={v.value} value={v.value}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="field">
@@ -142,6 +218,24 @@ export default function SetupScreen({
             placeholder="Paste resume highlights and projects..."
             value={resumeText}
             onChange={(e) => setResumeText(e.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="notes">
+            Additional Notes <span style={{ opacity: 0.6 }}>(Optional)</span>
+          </label>
+          <textarea
+            id="notes"
+            rows={2}
+            maxLength={1500}
+            placeholder={
+              isRecruiter
+                ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct and trade-offs...'
+                : 'e.g. Focus more on system design trade-offs or behavioral leadership questions...'
+            }
+            value={additionalNotes}
+            onChange={(e) => setAdditionalNotes(e.target.value)}
           />
         </div>
 

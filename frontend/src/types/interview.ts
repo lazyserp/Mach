@@ -1,5 +1,7 @@
 export type InterviewMode = 'practice' | 'recruiter';
 export type InterviewDuration = 10 | 30;
+export type InterviewType = 'general' | 'technical';
+export type InterviewDifficulty = 'foundational' | 'standard' | 'bar_raiser';
 
 export interface CreateInterviewPayload {
   job_description: string;
@@ -7,6 +9,10 @@ export interface CreateInterviewPayload {
   mode: InterviewMode;
   candidate_name: string;
   duration_minutes: InterviewDuration;
+  interview_type: InterviewType;
+  difficulty: InterviewDifficulty;
+  voice_name: string;
+  additional_notes: string;
 }
 
 export interface CreateInterviewResponse {
@@ -15,6 +21,9 @@ export interface CreateInterviewResponse {
   role_title?: string;
   total_questions?: number;
   duration_minutes?: InterviewDuration;
+  interview_type?: InterviewType;
+  difficulty?: InterviewDifficulty;
+  voice_name?: string;
   invite_path: string;
   ws_path: string;
 }

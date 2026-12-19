@@ -23,3 +23,7 @@ class CreateInterviewRequest(BaseModel):
     mode: Literal["practice", "recruiter"] = "practice"
     candidate_name: str = ""
     duration_minutes: Literal[10, 30] = 10
+    interview_type: Literal["general", "technical"] = "general"
+    difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
+    voice_name: str = "Kore"
+    additional_notes: str = Field(default="", max_length=1500)

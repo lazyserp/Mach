@@ -64,13 +64,13 @@ def build_live_tools() -> list[types.Tool]:
 def build_live_config(
     interview: InterviewSession,
     resumption_handle: str | None = None,
+    voice_name: str | None = None,
 ) -> types.LiveConnectConfig:
     """Build the Gemini Live WebSocket handshake config with VAD, compression & resumption."""
+    chosen_voice = (voice_name or settings.default_voice_name or "Kore").strip()
     speech_kwargs: dict = {
         "voice_config": types.VoiceConfig(
-            prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                voice_name=settings.default_voice_name
-            )
+            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=chosen_voice)
         )
     }
     if "gemini-4-live" in settings.gemini_live_model and settings.default_language_code:
@@ -131,7 +131,19 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
 
     plan = InterviewPlan.model_validate(record["plan"])
     duration_minutes = int(record.get("duration_minutes") or 10)
-    interview = InterviewSession(interview_id, plan, duration_minutes=duration_minutes)
+    interview_type = str(record.get("interview_type") or "general")
+    difficulty = str(record.get("difficulty") or "standard")
+    voice_name = str(record.get("voice_name") or settings.default_voice_name)
+    additional_notes = str(record.get("additional_notes") or "")
+
+    interview = InterviewSession(
+        interview_id,
+        plan,
+        duration_minutes=duration_minutes,
+        interview_type=interview_type,
+        difficulty=difficulty,
+        additional_notes=additional_notes,
+    )
 
     db.save_interview_results(
         interview_id=interview_id,
@@ -368,7 +380,11 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         resume_count = 0
 
         while not stop_event.is_set():
-            config = build_live_config(interview, resumption_handle=resumption_handle)
+            config = build_live_config(
+                interview,
+                resumption_handle=resumption_handle,
+                voice_name=voice_name,
+            )
             reconnect_event = asyncio.Event()
 
             async with client.aio.live.connect(
@@ -440,6 +456,9 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     interview.transcript,
                     interview.answer_notes,
                     interview.integrity_events,
+                    interview_type,
+                    difficulty,
+                    additional_notes,
                 )
             except Exception as exc:
                 logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)

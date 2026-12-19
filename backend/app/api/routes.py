@@ -5,6 +5,7 @@ from fastapi import Depends
 
 from app.core.config import settings
 from app.db import database as db
+from app.modes import list_modes
 from app.schemas.interview import CreateInterviewRequest
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
@@ -22,15 +23,26 @@ def health():
     }
 
 
+@router.get("/api/modes")
+def get_interview_modes():
+    return {"modes": list_modes()}
+
+
 @router.post("/api/interviews")
 async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = Depends(get_current_user)):
     mode = "recruiter" if user["role"] == "recruiter" else "practice"
     candidate_name = payload.candidate_name.strip() or ( user["full_name"] if mode == "practice" else "")
+    voice_name = payload.voice_name.strip() or settings.default_voice_name
+    additional_notes = payload.additional_notes.strip()
+
     plan = await asyncio.to_thread(
         generate_interview_plan,
         payload.job_description,
         payload.resume_text,
         payload.duration_minutes,
+        payload.interview_type,
+        payload.difficulty,
+        additional_notes,
     )
     interview_id = db.create_interview(
         payload.job_description,
@@ -40,6 +52,10 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         candidate_name=candidate_name,
         created_by_user_id=user["id"],
         duration_minutes=payload.duration_minutes,
+        interview_type=payload.interview_type,
+        difficulty=payload.difficulty,
+        voice_name=voice_name,
+        additional_notes=additional_notes,
     )
 
     response = {
@@ -48,6 +64,9 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         "role_title": plan.role_title,
         "total_questions": len(plan.questions),
         "duration_minutes": payload.duration_minutes,
+        "interview_type": payload.interview_type,
+        "difficulty": payload.difficulty,
+        "voice_name": voice_name,
         "invite_path": f"/interview/{interview_id}",
         "ws_path": f"/ws/interview/{interview_id}",
     }

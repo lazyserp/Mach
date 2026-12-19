@@ -34,6 +34,10 @@ def init_db() -> None:
                 integrity_events_json TEXT NOT NULL DEFAULT '[]',
                 scorecard_json TEXT,
                 duration_minutes INTEGER NOT NULL DEFAULT 10,
+                interview_type TEXT NOT NULL DEFAULT 'general',
+                difficulty TEXT NOT NULL DEFAULT 'standard',
+                voice_name TEXT NOT NULL DEFAULT 'Kore',
+                additional_notes TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
 
@@ -49,12 +53,18 @@ def init_db() -> None:
             );
             """
         )
-        # Safe additive migration for existing SQLite databases
+        # Safe additive migrations for existing SQLite databases
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(interviews)").fetchall()}
-        if "duration_minutes" not in cols:
-            conn.execute(
-                "ALTER TABLE interviews ADD COLUMN duration_minutes INTEGER NOT NULL DEFAULT 10"
-            )
+        migrations = [
+            ("duration_minutes", "INTEGER NOT NULL DEFAULT 10"),
+            ("interview_type", "TEXT NOT NULL DEFAULT 'general'"),
+            ("difficulty", "TEXT NOT NULL DEFAULT 'standard'"),
+            ("voice_name", "TEXT NOT NULL DEFAULT 'Kore'"),
+            ("additional_notes", "TEXT NOT NULL DEFAULT ''"),
+        ]
+        for col_name, col_def in migrations:
+            if col_name not in cols:
+                conn.execute(f"ALTER TABLE interviews ADD COLUMN {col_name} {col_def}")
         conn.commit()
     except Exception:
         conn.rollback()
@@ -117,6 +127,10 @@ def create_interview(
     candidate_name: str = "",
     created_by_user_id: str | None = None,
     duration_minutes: int = 10,
+    interview_type: str = "general",
+    difficulty: str = "standard",
+    voice_name: str = "Kore",
+    additional_notes: str = "",
 ) -> str:
     interview_id = uuid.uuid4().hex
     created_at = datetime.now(timezone.utc).isoformat()
@@ -127,8 +141,9 @@ def create_interview(
             INSERT INTO interviews (
                 id, mode, candidate_name, role_title,
                 job_description, resume_text, plan_json, created_at,
-                created_by_user_id, duration_minutes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                created_by_user_id, duration_minutes, interview_type,
+                difficulty, voice_name, additional_notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 interview_id,
@@ -141,6 +156,10 @@ def create_interview(
                 created_at,
                 created_by_user_id,
                 duration_minutes,
+                interview_type,
+                difficulty,
+                voice_name,
+                additional_notes,
             ),
         )
         conn.commit()
@@ -185,6 +204,10 @@ def get_interview(interview_id: str) -> dict | None:
         "scorecard": json.loads(row["scorecard_json"]) if row["scorecard_json"] else None,
         "created_by_user_id": row["created_by_user_id"],
         "duration_minutes": row["duration_minutes"] if "duration_minutes" in row.keys() else 10,
+        "interview_type": row["interview_type"] if "interview_type" in row.keys() else "general",
+        "difficulty": row["difficulty"] if "difficulty" in row.keys() else "standard",
+        "voice_name": row["voice_name"] if "voice_name" in row.keys() else "Kore",
+        "additional_notes": row["additional_notes"] if "additional_notes" in row.keys() else "",
     }
 
 
