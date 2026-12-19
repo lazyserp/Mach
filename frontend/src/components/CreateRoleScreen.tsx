@@ -134,8 +134,8 @@ export default function CreateRoleScreen({ onCreated, onCancel }: CreateRoleScre
       <div className="role-create-head">
         <h1 className="headline-sm">New role</h1>
         <p className="subtitle" style={{ marginTop: 6 }}>
-          Create a role once and share one link with every applicant. Mach tailors each screen to
-          their resume.
+          Create a role once and share one link with every applicant. Mach tailors each interview
+          to their resume.
         </p>
       </div>
 

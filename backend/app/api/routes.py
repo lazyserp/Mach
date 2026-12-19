@@ -9,6 +9,7 @@ from app.schemas.interview import (
     ApplyToRoleRequest,
     CreateInterviewRequest,
     CreateRoleRequest,
+    UpdateReviewStatusRequest,
 )
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
@@ -138,6 +139,25 @@ def get_interview_for_recruiter(interview_id: str, user: dict = Depends(get_curr
         raise HTTPException(status_code=403, detail="Access denied")
 
     return record
+
+
+@router.patch("/api/recruiter/interviews/{interview_id}/review-status")
+def update_review_status_endpoint(
+    interview_id: str,
+    payload: UpdateReviewStatusRequest,
+    user: dict = Depends(get_current_user),
+):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
+    updated = db.update_interview_review_status(
+        interview_id=interview_id,
+        user_id=user["id"],
+        review_status=payload.review_status,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    return {"id": interview_id, "review_status": payload.review_status}
 
 
 # === ROLE-CENTRIC PIPELINE (Reusable /apply/:role_token links) ===

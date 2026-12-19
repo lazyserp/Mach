@@ -175,8 +175,8 @@ export default function App() {
                 style={{ '--stagger': 2 } as React.CSSProperties}
               >
                 {firstName
-                  ? `Hi ${firstName}, you\u2019re invited to a screening interview.`
-                  : 'You\u2019re invited to a screening interview.'}
+                  ? `Hi ${firstName}, you\u2019re invited to an interview.`
+                  : 'You\u2019re invited to an interview.'}
               </p>
 
               <div
@@ -254,8 +254,8 @@ export default function App() {
           <div className="invite-footer-inner">
             <span className="invite-disclosure-label">Interview Disclosure</span>
             <span className="invite-disclosure-text">
-              An AI interviewer runs this screen. Your transcript and tab focus are shared with the
-              hiring team.
+              An AI interviewer conducts this interview. Your transcript and tab focus are shared
+              with the hiring team.
             </span>
           </div>
         </footer>

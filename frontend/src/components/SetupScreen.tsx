@@ -191,7 +191,7 @@ export default function SetupScreen({
     <div>
       {loading && (
         <InterviewLoader
-          eyebrow={isRecruiter ? 'Building Screen' : 'Preparing Session'}
+          eyebrow={isRecruiter ? 'Building Interview' : 'Preparing Session'}
           title={
             isRecruiter
               ? 'Tailoring your interview plan...'
@@ -203,7 +203,7 @@ export default function SetupScreen({
 
       <div className="page-intro">
         <p className="section-label">
-          {isRecruiter ? 'New Candidate Screen' : 'New Practice Session'}
+          {isRecruiter ? 'New Candidate Interview' : 'New Practice Session'}
         </p>
         <h1 className="headline-sm">
           {isRecruiter ? 'Create a tailored interview.' : 'Practice a live voice interview.'}{' '}
@@ -383,7 +383,7 @@ export default function SetupScreen({
                 ? 'Extracting resume text...'
                 : uploadedFileName
                   ? `Loaded: ${uploadedFileName} · Click or drop to replace`
-                  : 'Drop your PDF or DOCX resume here, or click to browse'}
+                  : 'Drop PDF or DOCX resume here, or click to browse'}
             </span>
             <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
           </label>

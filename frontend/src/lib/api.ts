@@ -8,6 +8,7 @@ import type {
   LoginPayload,
   PublicRoleInfo,
   RegisterPayload,
+  ReviewStatus,
   RoleDetail,
   RoleSummary,
   User,
@@ -87,6 +88,16 @@ export async function getInterview(interviewId: string): Promise<InterviewDetail
 
 export async function getRecruiterInterview(interviewId: string): Promise<InterviewDetail> {
   return apiFetch(`/api/recruiter/interviews/${interviewId}`);
+}
+
+export async function updateInterviewReviewStatus(
+  interviewId: string,
+  reviewStatus: ReviewStatus,
+): Promise<{ id: string; review_status: ReviewStatus }> {
+  return apiFetch(`/api/recruiter/interviews/${interviewId}/review-status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ review_status: reviewStatus }),
+  });
 }
 
 export function getInterviewWsUrl(interviewId: string): string {

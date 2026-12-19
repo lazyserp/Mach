@@ -1,8 +1,14 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { getRoleDetail, listMyInterviews, listMyRoles } from '../lib/api';
+import {
+  getRoleDetail,
+  listMyInterviews,
+  listMyRoles,
+  updateInterviewReviewStatus,
+} from '../lib/api';
 import type {
   CreateInterviewResponse,
   InterviewSummary,
+  ReviewStatus,
   RoleDetail,
   RoleSummary,
   User,
@@ -18,16 +24,19 @@ interface DashboardProps {
   onLogout: () => void;
 }
 
-const RECRUITER_TABS = [
-  { value: 'roles' as const, label: 'Roles' },
-  { value: 'list' as const, label: 'All Screens' },
-  { value: 'new_role' as const, label: 'New Role' },
-];
-
 const CANDIDATE_TABS = [
   { value: 'practice' as const, label: 'Practice' },
   { value: 'reports' as const, label: 'Reports' },
 ];
+
+const PAGE_SIZE = 6;
+
+const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  needs_review: 'Needs review',
+  reviewed: 'Reviewed',
+  shortlisted: 'Shortlisted',
+  rejected: 'Rejected',
+};
 
 function ScoreRing({ score10, stagger = 0 }: { score10: number | null; stagger?: number }) {
   const gradId = useId();
@@ -50,14 +59,7 @@ function ScoreRing({ score10, stagger = 0 }: { score10: number | null; stagger?:
             <stop offset="100%" stopColor="#d44d7a" />
           </linearGradient>
         </defs>
-        <circle
-          cx="28"
-          cy="28"
-          r={radius}
-          fill="none"
-          stroke="#e8e1e8"
-          strokeWidth="4.5"
-        />
+        <circle cx="28" cy="28" r={radius} fill="none" stroke="#e8e1e8" strokeWidth="4.5" />
         {score10 !== null && (
           <circle
             className="score-ring-arc"
@@ -85,7 +87,7 @@ function ScoreRing({ score10, stagger = 0 }: { score10: number | null; stagger?:
   );
 }
 
-function EmptyScreenArt() {
+function EmptyStateArt() {
   const gradId = useId();
   const noiseId = useId();
   const clipId = useId();
@@ -100,7 +102,12 @@ function EmptyScreenArt() {
           <stop offset="100%" stopColor="#df7098" />
         </linearGradient>
         <filter id={noiseId}>
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.9"
+            numOctaves="3"
+            stitchTiles="stitch"
+          />
           <feColorMatrix type="saturate" values="0" />
           <feComponentTransfer>
             <feFuncA type="linear" slope="0.22" />
@@ -165,11 +172,35 @@ function EmptyScreenArt() {
 function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase();
 }
 
+function formatDifficulty(diff: string): string {
+  if (diff === 'bar_raiser') return 'Bar-Raiser';
+  if (diff === 'foundational') return 'Foundational';
+  return 'Standard';
+}
+
 function countWords(count: number, singular: string, plural: string): string {
-  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const words = [
+    'No',
+    'One',
+    'Two',
+    'Three',
+    'Four',
+    'Five',
+    'Six',
+    'Seven',
+    'Eight',
+    'Nine',
+    'Ten',
+  ];
   const label = count < words.length ? words[count] : String(count);
   return `${label} ${count === 1 ? singular : plural}`;
 }
@@ -181,20 +212,38 @@ export default function Dashboard({
   onLogout,
 }: DashboardProps) {
   const isRecruiter = user.role === 'recruiter';
-  const [recruiterTab, setRecruiterTab] = useState<'roles' | 'list' | 'new_role' | 'new_screen'>(
+  const [recruiterTab, setRecruiterTab] = useState<'roles' | 'list' | 'new_role' | 'new_invite'>(
     'roles',
   );
   const [candidateTab, setCandidateTab] = useState<'practice' | 'reports' | 'new'>('practice');
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [roles, setRoles] = useState<RoleSummary[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<RoleDetail | null>(null);
   const [loadingRoleDetail, setLoadingRoleDetail] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<'all' | ReviewStatus>('all');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
   const [latestLink, setLatestLink] = useState('');
 
-  async function refreshAll() {
+  async function loadRoleDetail(roleId: string) {
+    setSelectedRoleId(roleId);
+    setPage(1);
+    setReviewFilter('all');
+    setLoadingRoleDetail(true);
+    try {
+      const detail = await getRoleDetail(roleId);
+      setSelectedRole(detail);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load role candidates');
+    } finally {
+      setLoadingRoleDetail(false);
+    }
+  }
+
+  async function refreshAll(preferRoleId?: string) {
     setLoading(true);
     setError('');
     try {
@@ -202,6 +251,19 @@ export default function Dashboard({
         const [rows, roleRows] = await Promise.all([listMyInterviews(), listMyRoles()]);
         setInterviews(rows);
         setRoles(roleRows);
+
+        const targetRoleId =
+          preferRoleId ||
+          (selectedRoleId && roleRows.some((r) => r.id === selectedRoleId)
+            ? selectedRoleId
+            : roleRows[0]?.id || '');
+
+        if (targetRoleId) {
+          void loadRoleDetail(targetRoleId);
+        } else {
+          setSelectedRoleId('');
+          setSelectedRole(null);
+        }
       } else {
         const rows = await listMyInterviews();
         setInterviews(rows);
@@ -234,20 +296,29 @@ export default function Dashboard({
     }
   }
 
-  async function handleOpenRole(roleId: string) {
-    setLoadingRoleDetail(true);
-    setError('');
+  async function handleReviewStatusChange(interviewId: string, nextStatus: ReviewStatus) {
+    // Optimistic UI update inside the current role table
+    setSelectedRole((prev) =>
+      prev
+        ? {
+            ...prev,
+            applicants: prev.applicants.map((a) =>
+              a.id === interviewId ? { ...a, review_status: nextStatus } : a,
+            ),
+          }
+        : prev,
+    );
     try {
-      const detail = await getRoleDetail(roleId);
-      setSelectedRole(detail);
+      await updateInterviewReviewStatus(interviewId, nextStatus);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load role applicants');
-    } finally {
-      setLoadingRoleDetail(false);
+      setError(err instanceof Error ? err.message : 'Could not update review status');
+      if (selectedRoleId) {
+        void loadRoleDetail(selectedRoleId);
+      }
     }
   }
 
-  function handleCreatedScreen(res: CreateInterviewResponse, candidateName: string) {
+  function handleCreatedInvite(res: CreateInterviewResponse, candidateName: string) {
     if (isRecruiter) {
       setLatestLink(getInviteUrl(res.interview_id));
       setRecruiterTab('list');
@@ -259,71 +330,87 @@ export default function Dashboard({
 
   function handleCreatedRole(role: RoleSummary, applyPath: string) {
     setLatestLink(`${window.location.origin}${applyPath}`);
-    setSelectedRole(null);
     setRecruiterTab('roles');
-    void refreshAll();
-    void role;
+    void refreshAll(role.id);
   }
 
-  const firstName = (user.full_name || 'there').trim().split(/\s+/)[0];
   const initial = (user.full_name || 'M').trim().charAt(0).toUpperCase();
-
-  // Compute recruiter KPI numbers
   const completedRows = interviews.filter((i) => i.status === 'completed');
-  const scoredRows = completedRows.filter((i) => i.overall_score_10 !== null);
-  let avgScore = '—';
-  if (scoredRows.length > 0) {
-    const sum = scoredRows.reduce((acc, row) => acc + (row.overall_score_10 ?? 0), 0);
-    avgScore = (sum / scoredRows.length).toFixed(1);
-  }
-  const hireCount = completedRows.filter(
-    (i) => i.recommendation === 'hire' || i.recommendation === 'strong_hire',
-  ).length;
 
-  // === RECRUITER WORKSPACE ===
+  // === RECRUITER WORKSPACE (Clean Topbar + 2-Column Recruiting Overview) ===
   if (isRecruiter) {
-    const recruiterSubtitle =
-      roles.length === 0 && interviews.length === 0
-        ? 'No roles live yet.'
-        : `${countWords(roles.length, 'open role', 'open roles')} · ${countWords(interviews.length, 'screen', 'screens')}.`;
+    const activeNav = recruiterTab === 'new_invite' ? 'list' : recruiterTab;
 
-    const activeNavTab: 'roles' | 'list' | 'new_role' =
-      recruiterTab === 'new_screen' ? 'list' : recruiterTab;
+    // Derived metrics for the selected role
+    const roleApplicants = selectedRole?.applicants ?? [];
+    const roleCompleted = roleApplicants.filter((a) => a.status === 'completed');
+    const completionPct =
+      roleApplicants.length > 0
+        ? Math.round((roleCompleted.length / roleApplicants.length) * 100)
+        : 0;
+    const needsReviewCount = roleCompleted.filter(
+      (a) => (a.review_status || 'needs_review') === 'needs_review',
+    ).length;
+
+    const filteredApplicants = roleApplicants.filter((a) => {
+      if (reviewFilter === 'all') return true;
+      return (a.review_status || 'needs_review') === reviewFilter;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filteredApplicants.length / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const pageStart = (safePage - 1) * PAGE_SIZE;
+    const pageRows = filteredApplicants.slice(pageStart, pageStart + PAGE_SIZE);
 
     return (
       <div className="page-shell">
-        <header className="nav-header">
-          <div className="nav-left">
-            <div className="brand">
-              Mach<span className="brand-dot">.</span>
-            </div>
-          </div>
+        <header className="recruiter-topbar">
+          <div className="recruiter-topbar-inner">
+            <div className="recruiter-topbar-left">
+              <div className="brand">
+                Mach<span className="brand-dot">.</span>
+              </div>
 
-          <nav className="nav-center" aria-label="Recruiter navigation">
-            <SegmentedControl
-              options={RECRUITER_TABS}
-              value={activeNavTab}
-              onChange={(next) => {
-                setSelectedRole(null);
-                if (next === 'new_role') setLatestLink('');
-                setRecruiterTab(next);
-              }}
-              variant="dark"
-              ariaLabel="Recruiter workspace views"
-            />
-          </nav>
-
-          <div className="nav-right">
-            <div className="avatar-badge" title={user.full_name}>
-              <span>{initial}</span>
+              <nav className="recruiter-nav-links" aria-label="Recruiter navigation">
+                <button
+                  type="button"
+                  className={activeNav === 'roles' ? 'recruiter-nav-link active' : 'recruiter-nav-link'}
+                  onClick={() => setRecruiterTab('roles')}
+                >
+                  Roles
+                </button>
+                <button
+                  type="button"
+                  className={activeNav === 'list' ? 'recruiter-nav-link active' : 'recruiter-nav-link'}
+                  onClick={() => setRecruiterTab('list')}
+                >
+                  All Interviews
+                </button>
+                <button
+                  type="button"
+                  className={activeNav === 'new_role' ? 'recruiter-nav-link active' : 'recruiter-nav-link'}
+                  onClick={() => {
+                    setLatestLink('');
+                    setRecruiterTab('new_role');
+                  }}
+                >
+                  New Role
+                </button>
+              </nav>
             </div>
-            <button type="button" className="btn-ghost" onClick={onLogout}>
-              Sign out
-            </button>
+
+            <div className="nav-right">
+              <div className="avatar-badge avatar-soft" title={user.full_name}>
+                <span>{initial}</span>
+              </div>
+              <button type="button" className="btn-ghost" onClick={onLogout}>
+                Sign out
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="container container-wide">
+        <main className="container container-recruiter">
           {recruiterTab === 'new_role' ? (
             <div key="recruiter-new-role" className="stage-swap">
               <CreateRoleScreen
@@ -331,121 +418,132 @@ export default function Dashboard({
                 onCancel={() => setRecruiterTab('roles')}
               />
             </div>
-          ) : recruiterTab === 'new_screen' ? (
-            <div key="recruiter-new-screen" className="stage-swap">
+          ) : recruiterTab === 'new_invite' ? (
+            <div key="recruiter-new-invite" className="stage-swap">
               <SetupScreen
                 role="recruiter"
-                onCreated={handleCreatedScreen}
+                onCreated={handleCreatedInvite}
                 onCancel={() => setRecruiterTab('list')}
               />
             </div>
-          ) : selectedRole ? (
-            /* === ROLE APPLICANTS PIPELINE (RANKED BY SCORE) === */
-            <div key={`role-${selectedRole.id}`} className="stage-swap">
-              <div className="dash-head">
+          ) : recruiterTab === 'list' ? (
+            /* === ALL INTERVIEWS LIST === */
+            <div key="recruiter-all-interviews" className="stage-swap">
+              <div className="overview-head">
                 <div>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    style={{ marginBottom: 14 }}
-                    onClick={() => setSelectedRole(null)}
-                  >
-                    ← All Roles
-                  </button>
-                  <p className="section-label">
-                    Role Pipeline · {selectedRole.duration_minutes} mins · {selectedRole.difficulty}
+                  <h1 className="headline-sm">All interviews</h1>
+                  <p className="subtitle" style={{ marginTop: 6 }}>
+                    Every candidate interview across all roles and single invites.
                   </p>
-                  <h1 className="headline-sm">
-                    {selectedRole.title}.{' '}
-                    <span className="headline-muted-inline">
-                      {countWords(selectedRole.applicants.length, 'applicant', 'applicants')} ranked
-                      by score.
-                    </span>
-                  </h1>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-accent"
-                  onClick={() =>
-                    void handleCopyUrl(getApplyUrl(selectedRole.token), `role-${selectedRole.id}`)
-                  }
-                >
-                  <span>
-                    {copiedKey === `role-${selectedRole.id}`
-                      ? 'Apply Link Copied'
-                      : 'Copy Apply Link'}
-                  </span>
-                </button>
-              </div>
-
-              <div className="invite-banner">
-                <p className="section-label">Reusable Candidate Apply Link</p>
-                <div className="invite-banner-row">
-                  <code className="mono invite-url">{getApplyUrl(selectedRole.token)}</code>
+                <div style={{ display: 'flex', gap: 10 }}>
                   <button
                     type="button"
                     className="btn-ghost"
-                    onClick={() =>
-                      void handleCopyUrl(
-                        getApplyUrl(selectedRole.token),
-                        `banner-${selectedRole.id}`,
-                      )
-                    }
+                    onClick={() => {
+                      setLatestLink('');
+                      setRecruiterTab('new_invite');
+                    }}
                   >
-                    {copiedKey === `banner-${selectedRole.id}` ? 'Copied' : 'Copy Link'}
+                    + Single invite
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      setLatestLink('');
+                      setRecruiterTab('new_role');
+                    }}
+                  >
+                    New role
                   </button>
                 </div>
               </div>
 
-              {selectedRole.applicants.length === 0 ? (
+              {latestLink && (
+                <div className="invite-banner stage-swap">
+                  <p className="section-label">Shareable Link Ready</p>
+                  <div className="invite-banner-row">
+                    <code className="mono invite-url">{latestLink}</code>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => void handleCopyUrl(latestLink, 'latest')}
+                    >
+                      {copiedKey === 'latest' ? 'Copied' : 'Copy link'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {error && <p className="error-text">{error}</p>}
+
+              {loading ? (
+                <p className="subtitle">Loading interviews...</p>
+              ) : interviews.length === 0 ? (
                 <div className="empty-card">
                   <div className="empty-card-copy">
-                    <h2 className="empty-card-title">No applicants yet.</h2>
+                    <h2 className="empty-card-title">No interviews yet.</h2>
                     <p className="empty-card-desc">
-                      Share the apply link above. Each candidate enters their details, uploads their
-                      PDF/DOCX resume, and interviews with Mach automatically.
+                      Create a hiring role or send a single invite to begin collecting voice
+                      reports.
                     </p>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => setRecruiterTab('new_role')}
+                    >
+                      <span>Create first role</span>
+                      <span className="arrow-nudge" aria-hidden="true">
+                        →
+                      </span>
+                    </button>
                   </div>
                   <div className="empty-card-art">
-                    <EmptyScreenArt />
+                    <EmptyStateArt />
                   </div>
                 </div>
               ) : (
                 <div className="session-list">
-                  {selectedRole.applicants.map((app, idx) => (
+                  {interviews.map((item, idx) => (
                     <div
-                      key={app.id}
+                      key={item.id}
                       className="session-card enter-up"
                       style={{ '--stagger': Math.min(idx, 10) } as CSSProperties}
                     >
                       <div className="session-left">
-                        <ScoreRing score10={app.overall_score_10} stagger={idx} />
+                        <ScoreRing score10={item.overall_score_10} stagger={idx} />
                         <div className="session-info">
                           <div className="session-title">
-                            #{idx + 1} · {app.candidate_name || 'Unnamed Applicant'}
+                            {item.candidate_name || 'Unnamed Candidate'} · {item.role_title}
                           </div>
                           <div className="session-meta">
-                            {app.candidate_email ? `${app.candidate_email} · ` : ''}
-                            {formatDate(app.created_at)} · {app.status}
+                            {formatShortDate(item.created_at)} · {item.status}
                           </div>
                         </div>
                       </div>
 
                       <div className="session-actions">
-                        <span className={app.status === 'completed' ? 'pill pill-green' : 'pill'}>
-                          {app.status}
+                        <span className={item.status === 'completed' ? 'pill pill-green' : 'pill'}>
+                          {item.status}
                         </span>
-                        {app.status === 'completed' && (
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() =>
+                            void handleCopyUrl(getInviteUrl(item.id), `iv-${item.id}`)
+                          }
+                        >
+                          {copiedKey === `iv-${item.id}` ? 'Copied' : 'Copy link'}
+                        </button>
+                        {item.status === 'completed' && (
                           <button
                             type="button"
                             className="btn-primary"
-                            onClick={() => onOpenReport(app.id)}
+                            onClick={() => onOpenReport(item.id)}
                           >
-                            <span>Report</span>
-                            <span className="arrow-nudge" aria-hidden="true">
-                              →
-                            </span>
+                            <span>View report</span>
                           </button>
                         )}
                       </div>
@@ -455,73 +553,31 @@ export default function Dashboard({
               )}
             </div>
           ) : (
-            <div key={`recruiter-${recruiterTab}`} className="stage-swap">
-              <div className="dash-head enter-up" style={{ '--stagger': 0 } as CSSProperties}>
+            /* === RECRUITING OVERVIEW (2-Column Master-Detail: Open Roles + Candidate Ranking) === */
+            <div key="recruiter-overview" className="stage-swap">
+              <div className="overview-head">
                 <div>
-                  <p className="section-label">Recruiter Workspace</p>
-                  <h1 className="headline">
-                    Good to see you, {firstName}.
-                    <span className="headline-muted">{recruiterSubtitle}</span>
-                  </h1>
+                  <h1 className="headline-sm">Recruiting overview</h1>
+                  <p className="subtitle" style={{ marginTop: 6 }}>
+                    Track interview activity and review candidates by role.
+                  </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10 }}>
-                  {recruiterTab === 'list' && (
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      onClick={() => {
-                        setLatestLink('');
-                        setRecruiterTab('new_screen');
-                      }}
-                    >
-                      + Single Invite
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-accent"
-                    onClick={() => {
-                      setLatestLink('');
-                      setRecruiterTab('new_role');
-                    }}
-                  >
-                    <span>+ New Role</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 4 Rounded KPI Cards */}
-              <div className="kpi-grid">
-                <div className="kpi-card enter-up" style={{ '--stagger': 1 } as CSSProperties}>
-                  <div className="kpi-label">Open Roles</div>
-                  <div className="kpi-value">{roles.length}</div>
-                </div>
-                <div className="kpi-card enter-up" style={{ '--stagger': 2 } as CSSProperties}>
-                  <div className="kpi-label">Completed</div>
-                  <div className="kpi-value">{completedRows.length}</div>
-                </div>
-                <div className="kpi-card enter-up" style={{ '--stagger': 3 } as CSSProperties}>
-                  <div className="kpi-label">Avg Score</div>
-                  <div className="kpi-value">{avgScore}</div>
-                </div>
-                <div
-                  className="kpi-card grainient-dark-card enter-up"
-                  style={{ '--stagger': 4 } as CSSProperties}
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    setLatestLink('');
+                    setRecruiterTab('new_role');
+                  }}
                 >
-                  <div className="kpi-label">Hire Signal</div>
-                  <div className="kpi-value">{hireCount}</div>
-                </div>
+                  New role
+                </button>
               </div>
 
-              {/* Newly generated shareable link banner */}
               {latestLink && (
                 <div className="invite-banner stage-swap">
-                  <p className="section-label">
-                    {latestLink.includes('/apply/')
-                      ? 'Reusable Role Apply Link Ready'
-                      : 'Invite Link Ready'}
-                  </p>
+                  <p className="section-label">Reusable Role Link Ready</p>
                   <div className="invite-banner-row">
                     <code className="mono invite-url">{latestLink}</code>
                     <button
@@ -529,7 +585,7 @@ export default function Dashboard({
                       className="btn-primary"
                       onClick={() => void handleCopyUrl(latestLink, 'latest')}
                     >
-                      {copiedKey === 'latest' ? 'Copied' : 'Copy Link'}
+                      {copiedKey === 'latest' ? 'Copied' : 'Copy link'}
                     </button>
                   </div>
                 </div>
@@ -537,154 +593,302 @@ export default function Dashboard({
 
               {error && <p className="error-text">{error}</p>}
 
-              {loading || loadingRoleDetail ? (
-                <p className="subtitle">Loading workspace...</p>
-              ) : recruiterTab === 'roles' ? (
-                roles.length === 0 ? (
-                  <div className="empty-card enter-up" style={{ '--stagger': 5 } as CSSProperties}>
-                    <div className="empty-card-copy">
-                      <h2 className="empty-card-title">Create your first hiring role.</h2>
-                      <p className="empty-card-desc">
-                        Set the JD, difficulty, and voice once. Mach. gives you a reusable apply
-                        link—every candidate uploads their resume and interviews on their schedule.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={() => setRecruiterTab('new_role')}
-                      >
-                        <span>Create first role</span>
-                        <span className="arrow-nudge" aria-hidden="true">
-                          →
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className="empty-card-art">
-                      <EmptyScreenArt />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="session-list">
-                    {roles.map((r, idx) => (
-                      <div
-                        key={r.id}
-                        className="session-card enter-up"
-                        style={{ '--stagger': Math.min(idx + 5, 12) } as CSSProperties}
-                      >
-                        <div className="session-left">
-                          <ScoreRing score10={r.avg_score_10} stagger={idx} />
-                          <div className="session-info">
-                            <div className="session-title">{r.title}</div>
-                            <div className="session-meta">
-                              {r.duration_minutes} MIN · {r.difficulty} ·{' '}
-                              {r.applicant_count}{' '}
-                              {r.applicant_count === 1 ? 'APPLICANT' : 'APPLICANTS'} ·{' '}
-                              {formatDate(r.created_at)}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="session-actions">
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            onClick={() =>
-                              void handleCopyUrl(getApplyUrl(r.token), `apply-${r.id}`)
-                            }
-                          >
-                            {copiedKey === `apply-${r.id}` ? 'Copied' : 'Copy Apply Link'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-primary"
-                            onClick={() => void handleOpenRole(r.id)}
-                          >
-                            <span>Applicants</span>
-                            <span className="arrow-nudge" aria-hidden="true">
-                              →
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : interviews.length === 0 ? (
-                <div className="empty-card enter-up" style={{ '--stagger': 5 } as CSSProperties}>
+              {loading ? (
+                <p className="subtitle">Loading recruiting overview...</p>
+              ) : roles.length === 0 ? (
+                <div className="empty-card">
                   <div className="empty-card-copy">
-                    <h2 className="empty-card-title">No screens completed yet.</h2>
+                    <h2 className="empty-card-title">Create your first hiring role.</h2>
                     <p className="empty-card-desc">
-                      Create a reusable Role link or send a single candidate invite to start
-                      collecting voice dossiers.
+                      Set the job description, difficulty, and voice once. Share one reusable link
+                      with applicants and review ranked candidates here.
                     </p>
                     <button
                       type="button"
                       className="btn-primary"
                       onClick={() => setRecruiterTab('new_role')}
                     >
-                      <span>Create role</span>
+                      <span>Create first role</span>
                       <span className="arrow-nudge" aria-hidden="true">
                         →
                       </span>
                     </button>
                   </div>
                   <div className="empty-card-art">
-                    <EmptyScreenArt />
+                    <EmptyStateArt />
                   </div>
                 </div>
               ) : (
-                <div className="session-list">
-                  {interviews.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="session-card enter-up"
-                      style={{ '--stagger': Math.min(idx + 5, 12) } as CSSProperties}
-                    >
-                      <div className="session-left">
-                        <ScoreRing score10={item.overall_score_10} stagger={idx} />
-                        <div className="session-info">
-                          <div className="session-title">
-                            {item.candidate_name || 'Unnamed Candidate'} · {item.role_title}
-                          </div>
-                          <div className="session-meta">
-                            {formatDate(item.created_at)} · {item.status}
-                          </div>
-                        </div>
-                      </div>
+                <div className="overview-grid">
+                  {/* Left Sidebar: Open Roles */}
+                  <aside className="open-roles-card">
+                    <div className="open-roles-head">
+                      <span className="open-roles-title">Open roles</span>
+                      <span className="open-roles-count">
+                        {roles.length} {roles.length === 1 ? 'role' : 'roles'}
+                      </span>
+                    </div>
 
-                      <div className="session-actions">
-                        <span
-                          className={item.status === 'completed' ? 'pill pill-green' : 'pill'}
-                        >
-                          {item.status}
-                        </span>
-
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          onClick={() =>
-                            void handleCopyUrl(getInviteUrl(item.id), `iv-${item.id}`)
-                          }
-                        >
-                          {copiedKey === `iv-${item.id}` ? 'Copied' : 'Copy Link'}
-                        </button>
-
-                        {item.status === 'completed' && (
+                    <div className="open-roles-list" role="listbox" aria-label="Open roles">
+                      {roles.map((r) => {
+                        const isSelected = r.id === selectedRoleId;
+                        return (
                           <button
+                            key={r.id}
                             type="button"
-                            className="btn-primary"
-                            onClick={() => onOpenReport(item.id)}
+                            role="option"
+                            aria-selected={isSelected}
+                            className={isSelected ? 'open-role-item active' : 'open-role-item'}
+                            onClick={() => void loadRoleDetail(r.id)}
                           >
-                            <span>Report</span>
-                            <span className="arrow-nudge" aria-hidden="true">
-                              →
+                            <div className="open-role-copy">
+                              <span className="open-role-name">{r.title}</span>
+                              <span className="open-role-sub">
+                                {r.completed_count} of {r.applicant_count} completed
+                              </span>
+                            </div>
+                            <span className="open-role-chevron" aria-hidden="true">
+                              ›
                             </span>
                           </button>
-                        )}
-                      </div>
+                        );
+                      })}
                     </div>
-                  ))}
+
+                    <div className="open-roles-foot">Completed interviews / applicants</div>
+                  </aside>
+
+                  {/* Right Panel: Selected Role KPIs + Ranked Candidate Table */}
+                  <section className="overview-detail">
+                    {loadingRoleDetail || !selectedRole ? (
+                      <p className="subtitle">Loading role details...</p>
+                    ) : (
+                      <>
+                        <div className="overview-role-head">
+                          <div>
+                            <h2 className="overview-role-title">{selectedRole.title}</h2>
+                            <p className="overview-role-meta">
+                              {selectedRole.duration_minutes} mins ·{' '}
+                              {formatDifficulty(selectedRole.difficulty)} ·{' '}
+                              {selectedRole.interview_type === 'technical'
+                                ? 'Technical'
+                                : 'Any Role'}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() =>
+                              void handleCopyUrl(
+                                getApplyUrl(selectedRole.token),
+                                `copy-role-${selectedRole.id}`,
+                              )
+                            }
+                          >
+                            {copiedKey === `copy-role-${selectedRole.id}`
+                              ? 'Copied link'
+                              : 'Copy role link'}
+                          </button>
+                        </div>
+
+                        {/* 3 Role KPI Cards */}
+                        <div className="overview-kpis">
+                          <div className="overview-kpi-card">
+                            <div className="overview-kpi-label">Applicants</div>
+                            <div className="overview-kpi-val">{roleApplicants.length}</div>
+                            <div className="overview-kpi-sub">Applied for this role</div>
+                          </div>
+
+                          <div className="overview-kpi-card highlight">
+                            <div className="overview-kpi-label">Completed interviews</div>
+                            <div className="overview-kpi-val">{roleCompleted.length}</div>
+                            <div className="overview-kpi-sub">{completionPct}% of applicants</div>
+                          </div>
+
+                          <div className="overview-kpi-card">
+                            <div className="overview-kpi-label">Needs review</div>
+                            <div className="overview-kpi-val">{needsReviewCount}</div>
+                            <div className="overview-kpi-sub">
+                              Of {roleCompleted.length} completed interviews
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Candidate Ranking Table Card */}
+                        <div className="ranking-card">
+                          <div className="ranking-head">
+                            <div>
+                              <h3 className="ranking-title">Candidate ranking</h3>
+                              <p className="ranking-sub">
+                                Completed interviews, highest score first
+                              </p>
+                            </div>
+
+                            <select
+                              aria-label="Filter by review status"
+                              className="ranking-filter"
+                              value={reviewFilter}
+                              onChange={(e) => {
+                                setReviewFilter(e.target.value as 'all' | ReviewStatus);
+                                setPage(1);
+                              }}
+                            >
+                              <option value="all">All review statuses</option>
+                              <option value="needs_review">Needs review</option>
+                              <option value="reviewed">Reviewed</option>
+                              <option value="shortlisted">Shortlisted</option>
+                              <option value="rejected">Rejected</option>
+                            </select>
+                          </div>
+
+                          {filteredApplicants.length === 0 ? (
+                            <div className="ranking-empty">
+                              {roleApplicants.length === 0
+                                ? 'No candidates have applied to this role yet. Share the role link above to begin.'
+                                : 'No candidates match the selected review status.'}
+                            </div>
+                          ) : (
+                            <>
+                              <div className="ranking-table-wrap">
+                                <table className="ranking-table">
+                                  <thead>
+                                    <tr>
+                                      <th>Rank</th>
+                                      <th>Candidate</th>
+                                      <th>Score / 100 ↓</th>
+                                      <th>Interviewed</th>
+                                      <th>Review status</th>
+                                      <th>Report</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {pageRows.map((cand, idx) => {
+                                      const rankNum = String(pageStart + idx + 1).padStart(2, '0');
+                                      const score100 =
+                                        cand.overall_score_10 !== null
+                                          ? Math.round(cand.overall_score_10 * 10)
+                                          : null;
+                                      const revStatus: ReviewStatus =
+                                        cand.review_status || 'needs_review';
+
+                                      return (
+                                        <tr key={cand.id}>
+                                          <td className="rank-cell mono">{rankNum}</td>
+                                          <td>
+                                            <div className="rank-cand-name">
+                                              {cand.candidate_name || 'Unnamed Applicant'}
+                                            </div>
+                                            {cand.candidate_email && (
+                                              <div className="rank-cand-email">
+                                                {cand.candidate_email}
+                                              </div>
+                                            )}
+                                          </td>
+                                          <td>
+                                            {score100 !== null ? (
+                                              <div className="score-bar-cell">
+                                                <span className="score-bar-num mono">
+                                                  {score100}
+                                                </span>
+                                                <span className="score-bar-track">
+                                                  <span
+                                                    className="score-bar-fill"
+                                                    style={{ width: `${score100}%` }}
+                                                  />
+                                                </span>
+                                              </div>
+                                            ) : (
+                                              <span className="rank-muted">In progress</span>
+                                            )}
+                                          </td>
+                                          <td className="rank-date">
+                                            {formatDate(cand.created_at)}
+                                          </td>
+                                          <td>
+                                            <select
+                                              aria-label={`Review status for ${cand.candidate_name}`}
+                                              className={`status-select status-${revStatus}`}
+                                              value={revStatus}
+                                              onChange={(e) =>
+                                                void handleReviewStatusChange(
+                                                  cand.id,
+                                                  e.target.value as ReviewStatus,
+                                                )
+                                              }
+                                            >
+                                              {(
+                                                Object.keys(REVIEW_STATUS_LABELS) as ReviewStatus[]
+                                              ).map((key) => (
+                                                <option key={key} value={key}>
+                                                  {REVIEW_STATUS_LABELS[key]}
+                                                </option>
+                                              ))}
+                                            </select>
+                                          </td>
+                                          <td>
+                                            {cand.status === 'completed' ? (
+                                              <button
+                                                type="button"
+                                                className="rank-report-link"
+                                                onClick={() => onOpenReport(cand.id)}
+                                              >
+                                                View report
+                                              </button>
+                                            ) : (
+                                              <span className="rank-muted">Pending</span>
+                                            )}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              <div className="ranking-footer">
+                                <span className="ranking-count">
+                                  Showing {pageStart + 1}–
+                                  {Math.min(pageStart + PAGE_SIZE, filteredApplicants.length)} of{' '}
+                                  {filteredApplicants.length}{' '}
+                                  {filteredApplicants.length === 1 ? 'candidate' : 'candidates'}
+                                </span>
+
+                                <div className="ranking-pager">
+                                  <span>
+                                    Page {safePage} of {totalPages}
+                                  </span>
+                                  {safePage > 1 && (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost pager-btn"
+                                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                    >
+                                      Prev
+                                    </button>
+                                  )}
+                                  {safePage < totalPages && (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost pager-btn"
+                                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                    >
+                                      Next page
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        <p className="ranking-disclaimer">
+                          Interview scores help prioritize review. Open a report to read the
+                          interview evidence before making a decision.
+                        </p>
+                      </>
+                    )}
+                  </section>
                 </div>
               )}
             </div>
@@ -695,8 +899,7 @@ export default function Dashboard({
   }
 
   // === CANDIDATE PRACTICE WORKSPACE ===
-  const visibleCandidateRows =
-    candidateTab === 'reports' ? completedRows : interviews;
+  const visibleCandidateRows = candidateTab === 'reports' ? completedRows : interviews;
 
   const candidateSubtitle =
     candidateTab === 'reports'
@@ -742,7 +945,7 @@ export default function Dashboard({
             <SetupScreen
               role="candidate"
               defaultName={user.full_name}
-              onCreated={handleCreatedScreen}
+              onCreated={handleCreatedInvite}
               onCancel={() => setCandidateTab('practice')}
             />
           </div>
@@ -778,10 +981,11 @@ export default function Dashboard({
                   <h2 className="empty-card-title">
                     {candidateTab === 'reports'
                       ? 'Complete a run to unlock your report.'
-                      : 'Start your first practice screen.'}
+                      : 'Start your first practice interview.'}
                   </h2>
                   <p className="empty-card-desc">
-                    Paste any job description and your resume for a live voice screen with Mach.
+                    Upload your resume and paste any job description for a live voice interview
+                    with Mach.
                   </p>
                   <button
                     type="button"
@@ -796,7 +1000,7 @@ export default function Dashboard({
                 </div>
 
                 <div className="empty-card-art">
-                  <EmptyScreenArt />
+                  <EmptyStateArt />
                 </div>
               </div>
             ) : (
@@ -812,7 +1016,7 @@ export default function Dashboard({
                       <div className="session-info">
                         <div className="session-title">{item.role_title}</div>
                         <div className="session-meta">
-                          {formatDate(item.created_at)} · {item.status}
+                          {formatShortDate(item.created_at)} · {item.status}
                         </div>
                       </div>
                     </div>

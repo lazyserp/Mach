@@ -157,6 +157,8 @@ export interface RoleSummary {
   avg_score_10: number | null;
 }
 
+export type ReviewStatus = 'needs_review' | 'reviewed' | 'shortlisted' | 'rejected';
+
 export interface RoleApplicant {
   id: string;
   status: string;
@@ -167,6 +169,7 @@ export interface RoleApplicant {
   created_at: string;
   overall_score_10: number | null;
   recommendation: string | null;
+  review_status?: ReviewStatus;
 }
 
 export interface RoleDetail extends RoleSummary {

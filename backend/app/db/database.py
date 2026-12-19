@@ -42,6 +42,7 @@ def init_db() -> None:
                 additional_notes TEXT NOT NULL DEFAULT '',
                 role_id TEXT,
                 candidate_email TEXT NOT NULL DEFAULT '',
+                review_status TEXT NOT NULL DEFAULT 'needs_review',
                 created_at TEXT NOT NULL
             );
 
@@ -83,6 +84,7 @@ def init_db() -> None:
             ("additional_notes", "TEXT NOT NULL DEFAULT ''"),
             ("role_id", "TEXT"),
             ("candidate_email", "TEXT NOT NULL DEFAULT ''"),
+            ("review_status", "TEXT NOT NULL DEFAULT 'needs_review'"),
         ]
         for col_name, col_def in migrations:
             if col_name not in cols:
@@ -469,7 +471,7 @@ def get_role_with_applicants(role_id: str, user_id: str) -> dict | None:
         app_rows = conn.execute(
             """
             SELECT id, status, candidate_name, candidate_email, role_title,
-                   scorecard_json, duration_minutes, created_at
+                   scorecard_json, duration_minutes, review_status, created_at
             FROM interviews
             WHERE role_id = ?
             ORDER BY created_at DESC
@@ -493,6 +495,11 @@ def get_role_with_applicants(role_id: str, user_id: str) -> dict | None:
                 "created_at": row["created_at"],
                 "overall_score_10": sc.get("overall_score_10") if sc else None,
                 "recommendation": sc.get("recommendation") if sc else None,
+                "review_status": (
+                    row["review_status"]
+                    if "review_status" in row.keys() and row["review_status"]
+                    else "needs_review"
+                ),
             }
         )
 
@@ -509,5 +516,29 @@ def get_role_with_applicants(role_id: str, user_id: str) -> dict | None:
     role_dict = dict(role_row)
     role_dict["applicants"] = applicants
     return role_dict
+
+
+def update_interview_review_status(
+    interview_id: str,
+    user_id: str,
+    review_status: Literal["needs_review", "reviewed", "shortlisted", "rejected"],
+) -> bool:
+    conn = _get_connection()
+    try:
+        cur = conn.execute(
+            """
+            UPDATE interviews
+            SET review_status = ?
+            WHERE id = ? AND created_by_user_id = ?
+            """,
+            (review_status, interview_id, user_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
     

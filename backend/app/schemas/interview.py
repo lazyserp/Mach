@@ -79,3 +79,7 @@ class ApplyToRoleRequest(BaseModel):
     candidate_name: str = Field(min_length=1, max_length=120)
     candidate_email: str = Field(min_length=3, max_length=160)
     resume_text: str = Field(min_length=20)
+
+
+class UpdateReviewStatusRequest(BaseModel):
+    review_status: Literal["needs_review", "reviewed", "shortlisted", "rejected"]
