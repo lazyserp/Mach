@@ -16,16 +16,16 @@ logger = logging.getLogger("mach.live_bridge")
 
 
 def build_live_tools() -> list[types.Tool]:
-    """Send Gemini a typed menu of non-blocking Python tools (zero dead-air audio freeze)."""
+    """Send Gemini a typed menu of fast in-memory synchronous tools (prevents double-question turns)."""
     return [
         types.Tool(
             function_declarations=[
                 types.FunctionDeclaration(
                     name="advance_question",
-                    behavior=types.Behavior.NON_BLOCKING,
                     description=(
-                        "Call after the candidate answers the current topic (and any dynamic "
-                        "follow-ups you asked) to save notes and get the next interview topic."
+                        "Call ONLY after the candidate has answered the current topic (and any "
+                        "follow-ups you asked) and you are ready to move on. Returns the next "
+                        "interview topic. Do not ask a follow-up question in the same turn."
                     ),
                     parameters=types.Schema(
                         type=types.Type.OBJECT,
@@ -40,10 +40,9 @@ def build_live_tools() -> list[types.Tool]:
                 ),
                 types.FunctionDeclaration(
                     name="end_interview",
-                    behavior=types.Behavior.NON_BLOCKING,
                     description=(
-                        "Call ONLY after advance_question returns has_next=false (or time is up) "
-                        "and you have thanked the candidate warmly."
+                        "Call ONLY after advance_question returns has_next=false (or time is up). "
+                        "After calling this tool, deliver your warm 1-2 sentence closing goodbye."
                     ),
                     parameters=types.Schema(
                         type=types.Type.OBJECT,
@@ -182,7 +181,6 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     id=fc.id,
                     name=fc.name,
                     response={"result": result},
-                    scheduling=types.FunctionResponseScheduling.WHEN_IDLE,
                 )
             )
 
@@ -250,7 +248,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                                     text=(
                                         "[System time update: roughly 1 minute remaining in this "
                                         f"{duration_minutes}-minute interview. Finish the current "
-                                        "topic naturally, thank the candidate warmly, and call end_interview.]"
+                                        "topic naturally, call end_interview, and then thank the candidate warmly.]"
                                     )
                                 )
                             ],
@@ -276,6 +274,15 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         nonlocal resumption_handle
         candidate_buf: list[str] = []
         mach_buf: list[str] = []
+        ending_after_turn = False
+        closing_audio_seen = False
+        closing_deadline_task: asyncio.Task | None = None
+
+        async def _closing_safety_timeout(seconds: float) -> None:
+            await asyncio.sleep(seconds)
+            if not stop_event.is_set():
+                logger.info("Closing safety timeout reached for %s; wrapping up.", interview_id)
+                stop_event.set()
 
         async def flush_turn(speaker: str, buf: list[str]) -> None:
             if not buf:
@@ -312,10 +319,13 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
                         await handle_tool_calls(model_session, response.tool_call)
-                        if interview.is_finished:
-                            await asyncio.sleep(2.5)
-                            stop_event.set()
-                            return
+                        if interview.is_finished and not ending_after_turn:
+                            # Keep streaming Mach's closing goodbye smoothly until turn_complete
+                            ending_after_turn = True
+                            closing_audio_seen = False
+                            closing_deadline_task = asyncio.create_task(
+                                _closing_safety_timeout(12.0)
+                            )
                         continue
 
                     sc = response.server_content
@@ -356,11 +366,18 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     if sc.model_turn:
                         for part in sc.model_turn.parts:
                             if part.inline_data and part.inline_data.data:
+                                if ending_after_turn:
+                                    closing_audio_seen = True
                                 await _safe_send_bytes(websocket, part.inline_data.data)
 
                     if sc.turn_complete:
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
+                        if ending_after_turn:
+                            # Give the browser audio buffer a brief moment to finish playing Mach's goodbye
+                            await asyncio.sleep(1.5 if closing_audio_seen else 0.6)
+                            stop_event.set()
+                            return
         except Exception as exc:
             await flush_turn("candidate", candidate_buf)
             await flush_turn("mach", mach_buf)
@@ -370,6 +387,9 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             else:
                 logger.exception("model_to_browser error: %s", exc)
                 stop_event.set()
+        finally:
+            if closing_deadline_task and not closing_deadline_task.done():
+                closing_deadline_task.cancel()
 
     client = genai.Client(
         api_key=settings.gemini_api_key,
@@ -452,22 +472,48 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                 t.cancel()
         await asyncio.gather(browser_task, timer_task, return_exceptions=True)
 
+        # Immediately notify the browser so it transitions from live room -> "Scoring your interview..."
+        await _safe_send_json(websocket, {"type": "scoring_started"})
+
+        # Keep the WebSocket alive with gentle heartbeats while scoring runs
+        scoring_done = asyncio.Event()
+
+        async def _scoring_heartbeat() -> None:
+            while not scoring_done.is_set():
+                try:
+                    await asyncio.wait_for(scoring_done.wait(), timeout=3.0)
+                    return
+                except asyncio.TimeoutError:
+                    await _safe_send_json(websocket, {"type": "scoring_heartbeat"})
+
+        heartbeat_task = asyncio.create_task(_scoring_heartbeat())
         scorecard = None
-        if interview.transcript:
-            try:
-                scorecard = await asyncio.to_thread(
-                    score_interview,
-                    plan,
-                    interview.transcript,
-                    interview.answer_notes,
-                    interview.integrity_events,
-                    interview_type,
-                    difficulty,
-                    additional_notes,
-                    record.get("resume_text", ""),
-                )
-            except Exception as exc:
-                logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)
+        try:
+            if interview.transcript:
+                try:
+                    scorecard = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            score_interview,
+                            plan,
+                            interview.transcript,
+                            interview.answer_notes,
+                            interview.integrity_events,
+                            interview_type,
+                            difficulty,
+                            additional_notes,
+                            record.get("resume_text", ""),
+                        ),
+                        timeout=75.0,
+                    )
+                except asyncio.TimeoutError:
+                    logger.warning("Auto-scoring timed out after 75s for %s", interview_id)
+                except Exception as exc:
+                    logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)
+        finally:
+            scoring_done.set()
+            if not heartbeat_task.done():
+                heartbeat_task.cancel()
+            await asyncio.gather(heartbeat_task, return_exceptions=True)
 
         db.save_interview_results(
             interview_id=interview_id,

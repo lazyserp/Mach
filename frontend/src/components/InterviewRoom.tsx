@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getInterviewWsUrl } from '../lib/api';
+import { getInterview, getInterviewWsUrl } from '../lib/api';
 import { MicRecorder, PcmAudioPlayer } from '../lib/audio';
 import type { Scorecard, TranscriptTurn } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
@@ -54,6 +54,7 @@ export default function InterviewRoom({
   const barRefs = useRef<Array<HTMLDivElement | null>>([]);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
   const finishedRef = useRef(false);
+  const scoringRef = useRef(false);
   const clearUserOnNextMachRef = useRef(false);
   const machSpeakingRef = useRef(false);
   const machThinkingRef = useRef(false);
@@ -62,6 +63,7 @@ export default function InterviewRoom({
   onEndedRef.current = onEnded;
   machSpeakingRef.current = machSpeaking;
   machThinkingRef.current = machThinking;
+  scoringRef.current = status === 'scoring';
 
   // Simple 1-second session timer while the interview is live
   useEffect(() => {
@@ -122,6 +124,46 @@ export default function InterviewRoom({
     rafId = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(rafId);
   }, [status]);
+
+  // Resilient fallback while scoring: if the WebSocket drops or misses `interview_ended`,
+  // poll the interview record every 2.5s so the UI never gets stuck on "Scoring your interview...".
+  useEffect(() => {
+    if (status !== 'scoring') return;
+    let active = true;
+
+    async function checkCompleted() {
+      if (!active || finishedRef.current) return;
+      try {
+        const detail = await getInterview(interviewId);
+        if (!active || finishedRef.current) return;
+        if (detail.status === 'completed') {
+          finishedRef.current = true;
+          void micRef.current?.stop();
+          void playerRef.current?.close();
+          onEndedRef.current({
+            closingNote: null,
+            scorecard: detail.scorecard ?? null,
+            transcript: detail.transcript ?? transcriptRef.current,
+          });
+        }
+      } catch {
+        // Ignore transient poll errors; next tick will retry
+      }
+    }
+
+    const initialTimer = window.setTimeout(() => {
+      void checkCompleted();
+    }, 2500);
+    const intervalId = window.setInterval(() => {
+      void checkCompleted();
+    }, 2500);
+
+    return () => {
+      active = false;
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+    };
+  }, [status, interviewId]);
 
   // Main WebSocket + Audio lifecycle
   useEffect(() => {
@@ -200,7 +242,15 @@ export default function InterviewRoom({
         return;
       }
 
-      if (msg.type === 'progress') {
+      if (msg.type === 'progress' || msg.type === 'scoring_heartbeat') {
+        return;
+      }
+
+      if (msg.type === 'scoring_started') {
+        setStatus('scoring');
+        setMachThinking(false);
+        setMachText('Wrapping up and scoring your interview...');
+        void mic.stop();
         return;
       }
 
@@ -243,6 +293,7 @@ export default function InterviewRoom({
       }
 
       if (msg.type === 'interview_ended') {
+        if (finishedRef.current) return;
         finishedRef.current = true;
         await mic.stop();
         await player.close();
@@ -256,14 +307,14 @@ export default function InterviewRoom({
     };
 
     ws.onerror = () => {
-      if (!cancelled && !finishedRef.current) {
+      if (!cancelled && !finishedRef.current && !scoringRef.current) {
         setError('Lost connection to the interview server.');
         setStatus('error');
       }
     };
 
     ws.onclose = () => {
-      if (!cancelled && !finishedRef.current) {
+      if (!cancelled && !finishedRef.current && !scoringRef.current) {
         setError('Interview connection closed unexpectedly.');
         setStatus('error');
       }

@@ -93,8 +93,9 @@ Greet the candidate briefly like a real person (1 short sentence), then naturall
 
 INTERVIEW STRUCTURE & PACING:
 1. Pace yourself naturally for a {self.duration_minutes}-minute conversation. Ask 1–2 concise follow-ups when an answer is vague, skips trade-offs, or leaves a resume claim unexplored.
-2. Never invent your own unrelated topic. When you have enough signal on the current topic, call `advance_question(answer_summary)` to receive the next question.
-3. When `advance_question` returns `has_next: false`, or when you receive a 1-minute time update, wrap up warmly in 1–2 sentences and call `end_interview(closing_note)`.
+2. CRITICAL TURN-TAKING RULE: Ask AT MOST ONE question per turn, then STOP speaking and wait silently for the candidate to answer. NEVER ask a follow-up question AND call `advance_question` in the same turn. Either ask a follow-up on the current topic (without calling `advance_question`), OR call `advance_question(answer_summary)` first and then ask ONLY the next topic's question.
+3. Never invent your own unrelated topic. When you have enough signal on the current topic, call `advance_question(answer_summary)` to receive the next question.
+4. CLOSING RULE: When `advance_question` returns `has_next: false`, or when you receive a 1-minute time update and finish the current topic, call `end_interview(closing_note)` first, then deliver a warm, complete 1–2 sentence goodbye (do not ask any more questions).
 
 HUMAN CONVERSATIONAL FLOW (CRITICAL):
 - Adapt your tone and vocabulary naturally to the `{self.plan.role_title}` domain—sound like a respected peer/hiring lead, never a scripted bot.
@@ -132,7 +133,10 @@ HUMAN CONVERSATIONAL FLOW (CRITICAL):
             }
         return {
             "has_next": False,
-            "instruction": "No more questions left. Thank the candidate warmly and call end_interview.",
+            "instruction": (
+                "No more questions left. Call end_interview(closing_note) now, "
+                "then thank the candidate warmly in 1-2 sentences and conclude."
+            ),
         }
 
     def end_interview(self, closing_note: str) -> dict[str, Any]:
@@ -141,6 +145,10 @@ HUMAN CONVERSATIONAL FLOW (CRITICAL):
         return {
             "status": "ended",
             "questions_completed": len(self.answer_notes),
+            "instruction": (
+                "Deliver a warm, complete 1-2 sentence closing thank-you to the candidate now. "
+                "Do not ask any further questions."
+            ),
         }
 
     def record_turn(self, speaker: str, text: str) -> None:
