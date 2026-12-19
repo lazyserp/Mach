@@ -30,6 +30,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         generate_interview_plan,
         payload.job_description,
         payload.resume_text,
+        payload.duration_minutes,
     )
     interview_id = db.create_interview(
         payload.job_description,
@@ -38,6 +39,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         mode=mode,
         candidate_name=candidate_name,
         created_by_user_id=user["id"],
+        duration_minutes=payload.duration_minutes,
     )
 
     response = {
@@ -45,6 +47,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         "mode": mode,
         "role_title": plan.role_title,
         "total_questions": len(plan.questions),
+        "duration_minutes": payload.duration_minutes,
         "invite_path": f"/interview/{interview_id}",
         "ws_path": f"/ws/interview/{interview_id}",
     }
@@ -73,6 +76,7 @@ def get_interview(interview_id: str):
         "candidate_name": record["candidate_name"],
         "role_title": record["role_title"],
         "created_at": record["created_at"],
+        "duration_minutes": record.get("duration_minutes", 10),
         "total_questions": len(record["plan"]["questions"]),
     }
     if record["mode"] == "practice":

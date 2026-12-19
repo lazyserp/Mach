@@ -33,6 +33,7 @@ def init_db() -> None:
                 answer_notes_json TEXT NOT NULL DEFAULT '[]',
                 integrity_events_json TEXT NOT NULL DEFAULT '[]',
                 scorecard_json TEXT,
+                duration_minutes INTEGER NOT NULL DEFAULT 10,
                 created_at TEXT NOT NULL
             );
 
@@ -48,6 +49,12 @@ def init_db() -> None:
             );
             """
         )
+        # Safe additive migration for existing SQLite databases
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(interviews)").fetchall()}
+        if "duration_minutes" not in cols:
+            conn.execute(
+                "ALTER TABLE interviews ADD COLUMN duration_minutes INTEGER NOT NULL DEFAULT 10"
+            )
         conn.commit()
     except Exception:
         conn.rollback()
@@ -102,7 +109,15 @@ def get_user_by_id(user_id: str) -> dict | None:
 
 
 
-def create_interview(job_description: str,resume_text: str,plan: InterviewPlan,mode: Literal["practice", "recruiter"] = "practice",candidate_name: str = "",created_by_user_id: str | None = None) -> str:
+def create_interview(
+    job_description: str,
+    resume_text: str,
+    plan: InterviewPlan,
+    mode: Literal["practice", "recruiter"] = "practice",
+    candidate_name: str = "",
+    created_by_user_id: str | None = None,
+    duration_minutes: int = 10,
+) -> str:
     interview_id = uuid.uuid4().hex
     created_at = datetime.now(timezone.utc).isoformat()
     conn = _get_connection()
@@ -111,10 +126,22 @@ def create_interview(job_description: str,resume_text: str,plan: InterviewPlan,m
             """
             INSERT INTO interviews (
                 id, mode, candidate_name, role_title,
-                job_description, resume_text, plan_json, created_at,created_by_user_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?)
+                job_description, resume_text, plan_json, created_at,
+                created_by_user_id, duration_minutes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (interview_id,mode,candidate_name,plan.role_title,job_description,resume_text,plan.model_dump_json(),created_at,created_by_user_id),
+            (
+                interview_id,
+                mode,
+                candidate_name,
+                plan.role_title,
+                job_description,
+                resume_text,
+                plan.model_dump_json(),
+                created_at,
+                created_by_user_id,
+                duration_minutes,
+            ),
         )
         conn.commit()
     except Exception:
@@ -157,6 +184,7 @@ def get_interview(interview_id: str) -> dict | None:
         "integrity_events": json.loads(row["integrity_events_json"]),
         "scorecard": json.loads(row["scorecard_json"]) if row["scorecard_json"] else None,
         "created_by_user_id": row["created_by_user_id"],
+        "duration_minutes": row["duration_minutes"] if "duration_minutes" in row.keys() else 10,
     }
 
 
@@ -202,7 +230,7 @@ def list_interviews_for_user(user_id: str) -> list[dict]:
     try:
         rows = conn.execute(
             """
-            SELECT id, mode, status, candidate_name, role_title, scorecard_json, created_at
+            SELECT id, mode, status, candidate_name, role_title, scorecard_json, duration_minutes, created_at
             FROM interviews
             WHERE created_by_user_id = ?
             ORDER BY created_at DESC
@@ -228,6 +256,7 @@ def list_interviews_for_user(user_id: str) -> list[dict]:
                 "created_at": row["created_at"],
                 "overall_score_10": scorecard.get("overall_score_10") if scorecard else None,
                 "recommendation": scorecard.get("recommendation") if scorecard else None,
+                "duration_minutes": row["duration_minutes"] if "duration_minutes" in row.keys() else 10,
             }
         )
     return results

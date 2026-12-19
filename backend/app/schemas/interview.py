@@ -22,3 +22,4 @@ class CreateInterviewRequest(BaseModel):
     resume_text: str = Field(min_length=20)
     mode: Literal["practice", "recruiter"] = "practice"
     candidate_name: str = ""
+    duration_minutes: Literal[10, 30] = 10
