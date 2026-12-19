@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   getRoleDetail,
   listMyInterviews,
@@ -16,8 +17,18 @@ import type {
 import CreateRoleScreen from './CreateRoleScreen';
 import SetupScreen from './SetupScreen';
 
+export type RecruiterTab = 'roles' | 'list' | 'new_role' | 'new_invite';
+
+const RECRUITER_TAB_PATHS: Record<RecruiterTab, string> = {
+  roles: '/recruiter/roles',
+  list: '/recruiter/interviews',
+  new_role: '/recruiter/new-role',
+  new_invite: '/recruiter/new-interview',
+};
+
 interface DashboardProps {
   user: User;
+  activeTab: RecruiterTab;
   onStartPractice: (res: CreateInterviewResponse, candidateName: string) => void;
   onOpenReport: (interviewId: string) => void;
   onLogout: () => void;
@@ -201,14 +212,15 @@ function countWords(count: number, singular: string, plural: string): string {
 
 export default function Dashboard({
   user,
+  activeTab,
   onStartPractice,
   onOpenReport,
   onLogout,
 }: DashboardProps) {
+  const navigate = useNavigate();
   const isRecruiter = user.role === 'recruiter';
-  const [recruiterTab, setRecruiterTab] = useState<'roles' | 'list' | 'new_role' | 'new_invite'>(
-    'roles',
-  );
+  const recruiterTab = activeTab;
+  const setRecruiterTab = (next: RecruiterTab) => navigate(RECRUITER_TAB_PATHS[next]);
   const [candidateTab, setCandidateTab] = useState<'practice' | 'reports' | 'new'>('practice');
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [roles, setRoles] = useState<RoleSummary[]>([]);

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getCandidateInsights, listMyInterviews } from '../lib/api';
 import type {
   CandidateInsights,
@@ -11,6 +12,7 @@ import SetupScreen from './SetupScreen';
 
 interface CandidateDashboardProps {
   user: User;
+  activeTab: 'practice' | 'reports' | 'new';
   onStartPractice: (res: CreateInterviewResponse, candidateName: string) => void;
   onOpenReport: (interviewId: string) => void;
   onLogout: () => void;
@@ -139,18 +141,23 @@ function shortenSkillLabel(raw: string): string {
 
 export default function CandidateDashboard({
   user,
+  activeTab,
   onStartPractice,
   onOpenReport,
   onLogout,
 }: CandidateDashboardProps) {
-  const [tab, setTab] = useState<'practice' | 'reports' | 'new'>('practice');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const tab = activeTab;
+  const routeFocusNote =
+    ((location.state as { focusNote?: string } | null)?.focusNote ?? '');
+
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [insights, setInsights] = useState<CandidateInsights | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [topicFilter, setTopicFilter] = useState<string>('All');
   const [showAll, setShowAll] = useState(false);
-  const [prefillNotes, setPrefillNotes] = useState('');
 
   async function loadData() {
     setLoading(true);
@@ -204,12 +211,10 @@ export default function CandidateDashboard({
   const visibleRows = showAll || tab === 'reports' ? filteredRows : filteredRows.slice(0, 4);
 
   function openNewPractice(focusNote = '') {
-    setPrefillNotes(focusNote);
-    setTab('new');
+    navigate('/candidate/new', { state: focusNote ? { focusNote } : undefined });
   }
 
   function handleCreatedPractice(res: CreateInterviewResponse, candidateName: string) {
-    setPrefillNotes('');
     onStartPractice(res, candidateName);
   }
 
@@ -232,8 +237,8 @@ export default function CandidateDashboard({
               options={CANDIDATE_TABS}
               value={tab === 'reports' ? 'reports' : 'practice'}
               onChange={(next) => {
-                setTab(next);
                 setShowAll(false);
+                navigate(next === 'reports' ? '/candidate/reports' : '/candidate');
               }}
               variant="dark"
               ariaLabel="Candidate workspace views"
@@ -257,12 +262,9 @@ export default function CandidateDashboard({
             <SetupScreen
               role="candidate"
               defaultName={user.full_name}
-              initialNotes={prefillNotes}
+              initialNotes={routeFocusNote}
               onCreated={handleCreatedPractice}
-              onCancel={() => {
-                setPrefillNotes('');
-                setTab('practice');
-              }}
+              onCancel={() => navigate('/candidate')}
             />
           </div>
         ) : (
