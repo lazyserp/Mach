@@ -48,6 +48,7 @@ export default function App() {
     closingNote?: string | null;
   } | null>(null);
   const [pendingPracticeReport, setPendingPracticeReport] = useState<{
+    interviewId?: string;
     roleTitle: string;
     candidateName: string;
     isRecruiter: boolean;
@@ -55,6 +56,7 @@ export default function App() {
     transcript: NonNullable<InterviewDetail['transcript']>;
     closingNote?: string | null;
   } | null>(null);
+  const [loadingPracticeResults, setLoadingPracticeResults] = useState(false);
 
   // 1. Load direct invite info if opened via /interview/<id>
   useEffect(() => {
@@ -123,19 +125,20 @@ export default function App() {
     }
 
     if (inviteStage === 'done' || inviteInfo.status === 'completed') {
+      const firstName = inviteInfo.candidate_name?.trim().split(/\s+/)[0] || '';
       return (
         <div className="page-shell center-screen">
-          <div className="frame" style={{ maxWidth: 460 }}>
+          <div className="frame enter-up" style={{ maxWidth: 460 }}>
             <div className="brand brand-lg">
               Mach<span className="brand-dot">.</span>
             </div>
             <h1 className="headline-sm">
-              Interview submitted.{' '}
-              <span className="headline-muted-inline">Thank you for your time.</span>
+              {firstName ? `Thanks, ${firstName}.` : 'Thanks!'}{' '}
+              <span className="headline-muted-inline">Good luck!</span>
             </h1>
             <p className="subtitle" style={{ marginTop: 12 }}>
-              Your responses for <strong>{inviteInfo.role_title}</strong> have been saved and sent
-              to the hiring team. You can safely close this tab.
+              Your interview for <strong>{inviteInfo.role_title}</strong> is complete. You can
+              safely close this tab.
             </p>
           </div>
         </div>
@@ -286,6 +289,7 @@ export default function App() {
     const finished = activeInterview;
     setActiveInterview(null);
     setPendingPracticeReport({
+      interviewId: finished?.id,
       roleTitle: finished?.roleTitle || 'Practice Interview',
       candidateName: finished?.candidateName || user?.full_name || 'Candidate',
       isRecruiter: false,
@@ -293,6 +297,39 @@ export default function App() {
       transcript: result.transcript,
       closingNote: result.closingNote,
     });
+  }
+
+  async function handleViewPracticeResults() {
+    if (!pendingPracticeReport) return;
+    if (pendingPracticeReport.scorecard || !pendingPracticeReport.interviewId) {
+      setOpenReport(pendingPracticeReport);
+      setPendingPracticeReport(null);
+      return;
+    }
+
+    // Background scoring may still be finishing for a few seconds; poll briefly for scorecard
+    setLoadingPracticeResults(true);
+    let latest = pendingPracticeReport;
+    try {
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const detail = await getInterview(pendingPracticeReport.interviewId);
+        latest = {
+          ...latest,
+          scorecard: detail.scorecard ?? latest.scorecard,
+          transcript: detail.transcript?.length ? detail.transcript : latest.transcript,
+        };
+        if (detail.scorecard || !latest.transcript.length) {
+          break;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      }
+    } catch {
+      // Fall back to whatever transcript/scorecard we already have
+    } finally {
+      setLoadingPracticeResults(false);
+      setOpenReport(latest);
+      setPendingPracticeReport(null);
+    }
   }
 
   async function handleOpenReport(interviewId: string) {
@@ -336,38 +373,39 @@ export default function App() {
   }
 
   if (pendingPracticeReport) {
+    const practiceFirstName = pendingPracticeReport.candidateName?.trim().split(/\s+/)[0] || '';
     return (
       <div className="page-shell center-screen">
         <div className="frame enter-up" style={{ maxWidth: 460, width: '100%' }}>
           <div className="brand brand-lg">
             Mach<span className="brand-dot">.</span>
           </div>
-          <p className="section-label">Session Complete</p>
           <h1 className="headline-sm">
-            Interview ended.{' '}
-            <span className="headline-muted-inline">Click below to see your results.</span>
+            {practiceFirstName ? `Thanks, ${practiceFirstName}.` : 'Thanks!'}{' '}
+            <span className="headline-muted-inline">Good luck!</span>
           </h1>
           <p className="subtitle" style={{ marginTop: 12, marginBottom: 24 }}>
-            Your transcript and practice scorecard for <strong>{pendingPracticeReport.roleTitle}</strong>{' '}
-            are ready.
+            Your practice interview for <strong>{pendingPracticeReport.roleTitle}</strong> is
+            complete.
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-accent"
-              onClick={() => {
-                setOpenReport(pendingPracticeReport);
-                setPendingPracticeReport(null);
-              }}
+              disabled={loadingPracticeResults}
+              onClick={handleViewPracticeResults}
             >
-              <span>See your results</span>
-              <span className="arrow-nudge" aria-hidden="true">
-                →
-              </span>
+              <span>{loadingPracticeResults ? 'Loading results...' : 'See your results'}</span>
+              {!loadingPracticeResults && (
+                <span className="arrow-nudge" aria-hidden="true">
+                  →
+                </span>
+              )}
             </button>
             <button
               type="button"
               className="btn-ghost"
+              disabled={loadingPracticeResults}
               onClick={() => setPendingPracticeReport(null)}
             >
               Back to dashboard

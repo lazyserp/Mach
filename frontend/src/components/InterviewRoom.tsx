@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getInterview, getInterviewWsUrl } from '../lib/api';
+import { getInterviewWsUrl } from '../lib/api';
 import { MicRecorder, PcmAudioPlayer } from '../lib/audio';
 import type { Scorecard, TranscriptTurn } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
@@ -34,7 +34,7 @@ export default function InterviewRoom({
   candidateName,
   onEnded,
 }: InterviewRoomProps) {
-  const [status, setStatus] = useState<'connecting' | 'live' | 'scoring' | 'error'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [revealStage, setRevealStage] = useState<'loading' | 'expanding' | 'fading' | 'done'>(
     'loading',
   );
@@ -54,7 +54,6 @@ export default function InterviewRoom({
   const barRefs = useRef<Array<HTMLDivElement | null>>([]);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
   const finishedRef = useRef(false);
-  const scoringRef = useRef(false);
   const clearUserOnNextMachRef = useRef(false);
   const machSpeakingRef = useRef(false);
   const machThinkingRef = useRef(false);
@@ -63,7 +62,6 @@ export default function InterviewRoom({
   onEndedRef.current = onEnded;
   machSpeakingRef.current = machSpeaking;
   machThinkingRef.current = machThinking;
-  scoringRef.current = status === 'scoring';
 
   // Simple 1-second session timer while the interview is live
   useEffect(() => {
@@ -124,46 +122,6 @@ export default function InterviewRoom({
     rafId = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(rafId);
   }, [status]);
-
-  // Resilient fallback while scoring: if the WebSocket drops or misses `interview_ended`,
-  // poll the interview record every 2.5s so the UI never gets stuck on "Scoring your interview...".
-  useEffect(() => {
-    if (status !== 'scoring') return;
-    let active = true;
-
-    async function checkCompleted() {
-      if (!active || finishedRef.current) return;
-      try {
-        const detail = await getInterview(interviewId);
-        if (!active || finishedRef.current) return;
-        if (detail.status === 'completed') {
-          finishedRef.current = true;
-          void micRef.current?.stop();
-          void playerRef.current?.close();
-          onEndedRef.current({
-            closingNote: null,
-            scorecard: detail.scorecard ?? null,
-            transcript: detail.transcript ?? transcriptRef.current,
-          });
-        }
-      } catch {
-        // Ignore transient poll errors; next tick will retry
-      }
-    }
-
-    const initialTimer = window.setTimeout(() => {
-      void checkCompleted();
-    }, 2500);
-    const intervalId = window.setInterval(() => {
-      void checkCompleted();
-    }, 2500);
-
-    return () => {
-      active = false;
-      window.clearTimeout(initialTimer);
-      window.clearInterval(intervalId);
-    };
-  }, [status, interviewId]);
 
   // Main WebSocket + Audio lifecycle
   useEffect(() => {
@@ -242,15 +200,7 @@ export default function InterviewRoom({
         return;
       }
 
-      if (msg.type === 'progress' || msg.type === 'scoring_heartbeat') {
-        return;
-      }
-
-      if (msg.type === 'scoring_started') {
-        setStatus('scoring');
-        setMachThinking(false);
-        setMachText('Wrapping up and scoring your interview...');
-        void mic.stop();
+      if (msg.type === 'progress') {
         return;
       }
 
@@ -307,14 +257,14 @@ export default function InterviewRoom({
     };
 
     ws.onerror = () => {
-      if (!cancelled && !finishedRef.current && !scoringRef.current) {
+      if (!cancelled && !finishedRef.current) {
         setError('Lost connection to the interview server.');
         setStatus('error');
       }
     };
 
     ws.onclose = () => {
-      if (!cancelled && !finishedRef.current && !scoringRef.current) {
+      if (!cancelled && !finishedRef.current) {
         setError('Interview connection closed unexpectedly.');
         setStatus('error');
       }
@@ -332,24 +282,28 @@ export default function InterviewRoom({
   }, [interviewId]);
 
   function handleEndCall() {
-    setStatus('scoring');
-    setMachThinking(false);
-    setMachText('Wrapping up and scoring your interview...');
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     void micRef.current?.stop();
+    void playerRef.current?.close();
 
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'end_call' }));
     }
+
+    onEndedRef.current({
+      closingNote: null,
+      scorecard: null,
+      transcript: transcriptRef.current,
+    });
   }
 
   // Decide the acoustic bar state & status text
   let barsClass = 'acoustic-bars';
   let statusLabel = 'Connecting';
 
-  if (status === 'scoring') {
-    statusLabel = 'Scoring Interview';
-  } else if (status === 'error') {
+  if (status === 'error') {
     statusLabel = 'Connection Issue';
   } else if (machSpeaking) {
     barsClass = 'acoustic-bars mach';
@@ -385,13 +339,8 @@ export default function InterviewRoom({
             {formatTimer(remainingSec)}
           </span>
 
-          <button
-            type="button"
-            className="btn-end"
-            disabled={status === 'scoring'}
-            onClick={handleEndCall}
-          >
-            <span>{status === 'scoring' ? 'Scoring...' : 'End Session'}</span>
+          <button type="button" className="btn-end" onClick={handleEndCall}>
+            <span>End Session</span>
           </button>
         </div>
       </header>
@@ -409,46 +358,34 @@ export default function InterviewRoom({
 
       {/* Center Acoustic Stage */}
       <main className="stage">
-        {status === 'scoring' ? (
-          <InterviewLoader
-            eyebrow="Wrapping Up"
-            title="Scoring your interview..."
-            mode="inline-dark"
-          />
+        <div className={barsClass} aria-hidden="true">
+          {BAR_WEIGHTS.map((_, idx) => (
+            <div
+              key={idx}
+              ref={(el) => {
+                barRefs.current[idx] = el;
+              }}
+              className="acoustic-bar"
+            />
+          ))}
+        </div>
+
+        <div className="orb-status">{statusLabel}</div>
+
+        <h1 className="mach-question">{machText}</h1>
+
+        <div className="caption-divider" />
+
+        {error ? (
+          <p className="error-text">{error}</p>
         ) : (
-          <>
-            <div className={barsClass} aria-hidden="true">
-              {BAR_WEIGHTS.map((_, idx) => (
-                <div
-                  key={idx}
-                  ref={(el) => {
-                    barRefs.current[idx] = el;
-                  }}
-                  className="acoustic-bar"
-                />
-              ))}
-            </div>
-
-            <div className="orb-status">{statusLabel}</div>
-
-            <h1 className="mach-question">{machText}</h1>
-
-            <div className="caption-divider" />
-
-            {error ? (
-              <p className="error-text">{error}</p>
-            ) : (
-              <div>
-                <div className="you-label">{candidateName || 'You'}</div>
-                <p className="you-transcript">
-                  {userText || 'Speak naturally when Mach finishes asking a question.'}
-                  {status === 'live' && !machSpeaking && !machThinking && (
-                    <span className="cursor" />
-                  )}
-                </p>
-              </div>
-            )}
-          </>
+          <div>
+            <div className="you-label">{candidateName || 'You'}</div>
+            <p className="you-transcript">
+              {userText || 'Speak naturally when Mach finishes asking a question.'}
+              {status === 'live' && !machSpeaking && !machThinking && <span className="cursor" />}
+            </p>
+          </div>
         )}
       </main>
     </div>

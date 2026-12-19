@@ -14,6 +14,51 @@ from app.services.scorer import score_interview
 
 logger = logging.getLogger("mach.live_bridge")
 
+# Keep strong references to background scoring tasks so asyncio never garbage-collects them early
+_background_scoring_tasks: set[asyncio.Task] = set()
+
+
+async def _run_background_scoring(
+    interview_id: str,
+    plan: InterviewPlan,
+    transcript: list[dict],
+    answer_notes: list[dict],
+    integrity_events: list[dict],
+    interview_type: str,
+    difficulty: str,
+    additional_notes: str,
+    resume_text: str,
+) -> None:
+    """Score the completed interview asynchronously in the background and persist to SQLite."""
+    try:
+        scorecard = await asyncio.wait_for(
+            asyncio.to_thread(
+                score_interview,
+                plan,
+                transcript,
+                answer_notes,
+                integrity_events,
+                interview_type,
+                difficulty,
+                additional_notes,
+                resume_text,
+            ),
+            timeout=90.0,
+        )
+        db.save_interview_results(
+            interview_id=interview_id,
+            status="completed",
+            transcript=transcript,
+            answer_notes=answer_notes,
+            integrity_events=integrity_events,
+            scorecard=scorecard,
+        )
+        logger.info("Background scoring completed for %s", interview_id)
+    except asyncio.TimeoutError:
+        logger.warning("Background scoring timed out after 90s for %s", interview_id)
+    except Exception as exc:
+        logger.warning("Background scoring failed for %s: %s", interview_id, exc)
+
 
 def build_live_tools() -> list[types.Tool]:
     """Send Gemini a typed menu of fast in-memory synchronous tools (prevents double-question turns)."""
@@ -472,64 +517,41 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                 t.cancel()
         await asyncio.gather(browser_task, timer_task, return_exceptions=True)
 
-        # Immediately notify the browser so it transitions from live room -> "Scoring your interview..."
-        await _safe_send_json(websocket, {"type": "scoring_started"})
-
-        # Keep the WebSocket alive with gentle heartbeats while scoring runs
-        scoring_done = asyncio.Event()
-
-        async def _scoring_heartbeat() -> None:
-            while not scoring_done.is_set():
-                try:
-                    await asyncio.wait_for(scoring_done.wait(), timeout=3.0)
-                    return
-                except asyncio.TimeoutError:
-                    await _safe_send_json(websocket, {"type": "scoring_heartbeat"})
-
-        heartbeat_task = asyncio.create_task(_scoring_heartbeat())
-        scorecard = None
-        try:
-            if interview.transcript:
-                try:
-                    scorecard = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            score_interview,
-                            plan,
-                            interview.transcript,
-                            interview.answer_notes,
-                            interview.integrity_events,
-                            interview_type,
-                            difficulty,
-                            additional_notes,
-                            record.get("resume_text", ""),
-                        ),
-                        timeout=75.0,
-                    )
-                except asyncio.TimeoutError:
-                    logger.warning("Auto-scoring timed out after 75s for %s", interview_id)
-                except Exception as exc:
-                    logger.warning("Auto-scoring failed for %s: %s", interview_id, exc)
-        finally:
-            scoring_done.set()
-            if not heartbeat_task.done():
-                heartbeat_task.cancel()
-            await asyncio.gather(heartbeat_task, return_exceptions=True)
-
+        # Save the completed transcript immediately so the candidate isn't kept waiting
         db.save_interview_results(
             interview_id=interview_id,
             status="completed",
             transcript=interview.transcript,
             answer_notes=interview.answer_notes,
             integrity_events=interview.integrity_events,
-            scorecard=scorecard,
+            scorecard=None,
         )
+
+        # Fire-and-forget scoring in the background (updates scorecard_json in SQLite when ready)
+        if interview.transcript:
+            scoring_task = asyncio.create_task(
+                _run_background_scoring(
+                    interview_id=interview_id,
+                    plan=plan,
+                    transcript=list(interview.transcript),
+                    answer_notes=list(interview.answer_notes),
+                    integrity_events=list(interview.integrity_events),
+                    interview_type=interview_type,
+                    difficulty=difficulty,
+                    additional_notes=additional_notes,
+                    resume_text=record.get("resume_text", ""),
+                )
+            )
+            _background_scoring_tasks.add(scoring_task)
+            scoring_task.add_done_callback(_background_scoring_tasks.discard)
+
         await _safe_send_json(
             websocket,
             {
                 "type": "interview_ended",
                 "interview_id": interview_id,
                 "closing_note": interview.closing_note,
-                "scorecard": scorecard if record["mode"] == "practice" else None,
+                "scorecard": None,
             },
         )
         try:
