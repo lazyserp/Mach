@@ -1,16 +1,18 @@
-import type { CSSProperties } from 'react';
-import type { Scorecard, TranscriptTurn } from '../types/interview';
+import { useState, type CSSProperties } from 'react';
+import { API_BASE } from '../lib/api';
+import type {
+  IntegrityEvent,
+  ProctorReport,
+  ProctorRiskBand,
+  ProctorSnapshot,
+  Scorecard,
+  TranscriptTurn,
+} from '../types/interview';
 
 interface AnswerNote {
   section: string;
   question: string;
   summary: string;
-}
-
-interface IntegrityEvent {
-  event: string;
-  detail: string;
-  timestamp: string;
 }
 
 interface ReportScreenProps {
@@ -21,6 +23,8 @@ interface ReportScreenProps {
   transcript: TranscriptTurn[];
   answerNotes?: AnswerNote[];
   integrityEvents?: IntegrityEvent[];
+  proctorSnapshots?: ProctorSnapshot[];
+  proctorReport?: ProctorReport | null;
   closingNote?: string | null;
   onBack: () => void;
 }
@@ -62,6 +66,65 @@ function verdictLabel(verdict: string): string {
   return 'Unverified';
 }
 
+function riskBandLabel(band: ProctorRiskBand): string {
+  if (band === 'likely') return 'Likely';
+  if (band === 'possible') return 'Possible';
+  return 'Unlikely';
+}
+
+function formatElapsed(sec?: number): string {
+  if (typeof sec !== 'number' || Number.isNaN(sec) || sec < 0) return '--:--';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatFullTimestamp(iso?: string, fallbackSec?: number): string {
+  if (iso) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) {
+      const datePart = d.toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+      const timePart = d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+      });
+      return `${datePart}, at ${timePart}`;
+    }
+  }
+  return formatElapsed(fallbackSec);
+}
+
+function resolveSnapshotSrc(snap: ProctorSnapshot): string {
+  if (snap.url) {
+    return snap.url.startsWith('http') ? snap.url : `${API_BASE}${snap.url}`;
+  }
+  return snap.image_data_url || '';
+}
+
+function formatEventName(eventKey: string): string {
+  const map: Record<string, string> = {
+    multiple_faces: 'Multiple Faces Detected',
+    face_absent: 'Face Left Camera Frame',
+    gaze_away: 'Sustained Gaze Off-Screen',
+    camera_covered: 'Camera Covered / Dark',
+    camera_denied: 'Camera Unavailable',
+    tab_hidden: 'Tab Switched',
+    window_blur: 'Window Focus Lost',
+    fullscreen_exit: 'Exited Fullscreen',
+    clipboard_activity: 'Copy / Paste Activity',
+    devtools_or_resize: 'DevTools / Viewport Resize',
+    multi_monitor: 'Multi-Monitor Setup',
+    response_latency_anomaly: 'Delayed Response Pattern',
+  };
+  return map[eventKey] || eventKey.replace(/_/g, ' ');
+}
+
 export default function ReportScreen({
   roleTitle,
   candidateName,
@@ -70,13 +133,18 @@ export default function ReportScreen({
   transcript,
   answerNotes = [],
   integrityEvents = [],
+  proctorSnapshots = [],
+  proctorReport,
   closingNote,
   onBack,
 }: ReportScreenProps) {
+  const [activeSnapshot, setActiveSnapshot] = useState<ProctorSnapshot | null>(null);
+
   const score10 = scorecard ? scorecard.overall_score_10.toFixed(1) : '—';
   const confidencePct = scorecard ? Math.round(scorecard.recommendation_confidence * 100) : null;
   const concretePct = scorecard ? Math.round(scorecard.concrete_examples_prob * 100) : null;
   const evidence = scorecard?.evidence ?? null;
+  const resolvedProctor = proctorReport ?? scorecard?.proctor_report ?? null;
 
   return (
     <div className="page-shell">
@@ -127,7 +195,7 @@ export default function ReportScreen({
               : 'Practice readiness estimate based on technical depth, specifics, and clarity.'}
           </p>
 
-          {/* Rubric Criteria with 5-Tick Brass Bars */}
+          {/* Rubric Criteria with 5-Tick Bars */}
           {scorecard && scorecard.rubric_scores.length > 0 && (
             <div className="report-block">
               <p className="section-label">Rubric Breakdown</p>
@@ -166,11 +234,29 @@ export default function ReportScreen({
               <span className="meta-value">{transcript.length}</span>
             </div>
 
+            {isRecruiter && resolvedProctor && (
+              <div className="meta-row">
+                <span className="meta-label">Proctor Risk</span>
+                <span className="meta-dots" />
+                <span className={`meta-value proctor-text-${resolvedProctor.risk_band}`}>
+                  {riskBandLabel(resolvedProctor.risk_band)} ({resolvedProctor.overall_score}/100)
+                </span>
+              </div>
+            )}
+
             {isRecruiter && (
               <div className="meta-row">
                 <span className="meta-label">Integrity Signals</span>
                 <span className="meta-dots" />
                 <span className="meta-value">{integrityEvents.length}</span>
+              </div>
+            )}
+
+            {isRecruiter && proctorSnapshots.length > 0 && (
+              <div className="meta-row">
+                <span className="meta-label">Camera Snapshots</span>
+                <span className="meta-dots" />
+                <span className="meta-value">{proctorSnapshots.length}</span>
               </div>
             )}
 
@@ -256,6 +342,125 @@ export default function ReportScreen({
             </section>
           )}
 
+          {/* Mach Proctor · 4-Pillar Integrity Analysis (Recruiter Only) */}
+          {isRecruiter && (resolvedProctor || integrityEvents.length > 0 || proctorSnapshots.length > 0) && (
+            <section className="report-section">
+              <div className="proctor-header">
+                <div>
+                  <p className="section-label" style={{ marginBottom: 6 }}>
+                    Mach Proctor · Session Integrity
+                  </p>
+                  <p className="subtitle" style={{ margin: 0 }}>
+                    {resolvedProctor?.summary ||
+                      'Automated camera, gaze, answer authenticity, and browser telemetry for human review.'}
+                  </p>
+                </div>
+
+                {resolvedProctor && (
+                  <div className={`proctor-summary-badge band-${resolvedProctor.risk_band}`}>
+                    <span className="proctor-summary-label">
+                      Outside Assistance: {riskBandLabel(resolvedProctor.risk_band)}
+                    </span>
+                    <span className="proctor-summary-score mono">
+                      {resolvedProctor.overall_score}/100
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 4 Signal Pillar Cards */}
+              {resolvedProctor && resolvedProctor.signals.length > 0 && (
+                <div className="proctor-signal-grid">
+                  {resolvedProctor.signals.map((sig) => (
+                    <div key={sig.key} className="proctor-signal-card">
+                      <div className="proctor-signal-top">
+                        <span className="proctor-signal-name">{sig.label}</span>
+                        <span className={`proctor-band-pill band-${sig.band}`}>
+                          {riskBandLabel(sig.band)} · {sig.score}
+                        </span>
+                      </div>
+                      <div className="proctor-bar-track" aria-hidden="true">
+                        <div
+                          className={`proctor-bar-fill band-${sig.band}`}
+                          style={{ width: `${Math.max(4, sig.score)}%` }}
+                        />
+                      </div>
+                      <p className="proctor-signal-reason">{sig.reason}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Camera Verification Snapshots */}
+              {proctorSnapshots.length > 0 && (
+                <div className="proctor-subblock">
+                  <p className="proctor-sublabel">
+                    Camera Verification Frames ({proctorSnapshots.length})
+                  </p>
+                  <div className="snapshot-grid">
+                    {proctorSnapshots.map((snap, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={snap.flagged ? 'snapshot-card flagged' : 'snapshot-card'}
+                        onClick={() => setActiveSnapshot(snap)}
+                      >
+                        <img
+                          src={resolveSnapshotSrc(snap)}
+                          alt={snap.reason}
+                          className="snapshot-img"
+                          loading="lazy"
+                        />
+                        <div className="snapshot-meta">
+                          <span className="snapshot-timestamp">
+                            {formatFullTimestamp(snap.timestamp, snap.elapsed_sec)}
+                          </span>
+                          {snap.flagged && <span className="snapshot-flag-tag">Flagged</span>}
+                        </div>
+                        <span className="snapshot-caption">{snap.reason}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Timestamped Integrity Event Log */}
+              {integrityEvents.length > 0 && (
+                <div className="proctor-subblock">
+                  <p className="proctor-sublabel">
+                    Flagged Events Timeline ({integrityEvents.length})
+                  </p>
+                  <div className="integrity-timeline">
+                    {integrityEvents.map((ev, idx) => (
+                      <div key={idx} className="integrity-row">
+                        <span className={`integrity-sev sev-${ev.severity || 'medium'}`}>
+                          {ev.severity || 'medium'}
+                        </span>
+                        <div className="integrity-body">
+                          <div className="integrity-event-head">
+                            <span className="integrity-event-title">
+                              {formatEventName(ev.event)}
+                            </span>
+                            <span className="integrity-time">
+                              {formatFullTimestamp(ev.timestamp, ev.elapsed_sec)}
+                            </span>
+                          </div>
+                          {ev.detail && <div className="integrity-event-detail">{ev.detail}</div>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="report-caveat" style={{ marginTop: 14 }}>
+                Proctoring signals assist human review and can include false positives (OS
+                notifications, lighting changes, or dual monitors). Never auto-reject on automated
+                signals alone.
+              </p>
+            </section>
+          )}
+
           {evidence && evidence.suggested_followups.length > 0 && (
             <section className="report-section">
               <p className="section-label">
@@ -290,23 +495,6 @@ export default function ReportScreen({
             </section>
           )}
 
-          {/* Integrity Timeline (Recruiter Only, Non-Punitive) */}
-          {isRecruiter && integrityEvents.length > 0 && (
-            <section className="report-section">
-              <p className="section-label">Integrity Signals (For Human Review Only)</p>
-              <p className="subtitle" style={{ marginBottom: 14 }}>
-                Browser signals can have false positives (notifications, dual monitors). Never auto-reject on signals alone.
-              </p>
-              {integrityEvents.map((ev, idx) => (
-                <div key={idx} className="meta-row">
-                  <span className="meta-label">{ev.event}</span>
-                  <span className="meta-dots" />
-                  <span className="meta-value">{ev.detail || ev.timestamp}</span>
-                </div>
-              ))}
-            </section>
-          )}
-
           {/* Full Verbatim Transcript */}
           <section className="report-section">
             <p className="section-label">Verbatim Transcript</p>
@@ -331,6 +519,39 @@ export default function ReportScreen({
           </section>
         </main>
       </div>
+
+      {/* Snapshot Lightbox Modal */}
+      {activeSnapshot && (
+        <div
+          className="snapshot-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveSnapshot(null)}
+        >
+          <div className="snapshot-modal" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={resolveSnapshotSrc(activeSnapshot)}
+              alt={activeSnapshot.reason}
+              className="snapshot-modal-img"
+            />
+            <div className="snapshot-modal-footer">
+              <div>
+                <div className="snapshot-modal-reason">{activeSnapshot.reason}</div>
+                <div className="snapshot-modal-time">
+                  {formatFullTimestamp(activeSnapshot.timestamp, activeSnapshot.elapsed_sec)}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setActiveSnapshot(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

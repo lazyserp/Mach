@@ -3726,3 +3726,656 @@ button:hover:not(:disabled) .arrow-nudge {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   Candidate Camera Pre-Check, Live PiP & Mach Proctor Dossier
+   ========================================================================== */
+
+.precheck-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px 44px;
+}
+
+.precheck-card {
+  width: 100%;
+  max-width: 860px;
+  background: rgba(20, 14, 23, 0.82);
+  border: 1px solid var(--dark-border-hi);
+  border-radius: 20px;
+  padding: 28px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  color: var(--dark-text);
+}
+
+.precheck-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.precheck-video-wrap {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #08050a;
+  border: 1px solid var(--dark-border);
+}
+
+.precheck-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+.precheck-cam-badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: rgba(11, 7, 13, 0.78);
+  border: 1px solid var(--dark-border-hi);
+  color: var(--dark-text);
+  backdrop-filter: blur(8px);
+}
+
+.cam-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live-green);
+  flex-shrink: 0;
+}
+
+.precheck-cam-badge.warn .cam-dot,
+.proctor-pill.warn .cam-dot,
+.cam-dot.warn {
+  background: #e59b25;
+}
+
+.proctor-pill.alert .cam-dot,
+.cam-dot.alert {
+  background: #e83b5b;
+}
+
+.precheck-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pink-bloom);
+}
+
+.precheck-title {
+  margin: 0 0 10px;
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--dark-text);
+}
+
+.precheck-sub {
+  margin: 0 0 18px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--dark-text-soft);
+}
+
+.precheck-rules {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 0.82rem;
+  color: var(--dark-text-soft);
+}
+
+.precheck-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.check-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--dark-muted);
+  flex-shrink: 0;
+}
+
+.check-dot.ok {
+  background: var(--live-green);
+}
+
+.precheck-error {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(232, 59, 91, 0.14);
+  border: 1px solid rgba(232, 59, 91, 0.35);
+  color: #ffb8c5;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.precheck-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.precheck-start-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Topbar Proctor Pill & Fullscreen Banner */
+.proctor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--dark-text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--dark-border);
+}
+
+.proctor-pill.warn {
+  border-color: rgba(229, 155, 37, 0.55);
+  color: #ffd58a;
+}
+
+.proctor-pill.alert {
+  border-color: rgba(232, 59, 91, 0.65);
+  background: rgba(232, 59, 91, 0.14);
+  color: #ffb8c5;
+}
+
+.room > .proctor-banner,
+.proctor-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(24, 12, 20, 0.92);
+  border: 1px solid rgba(232, 59, 91, 0.5);
+  color: #ffd7df;
+  font-size: 0.8rem;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.proctor-banner-btn {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.proctor-banner-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Floating Candidate Camera PiP */
+.room > .camera-pip,
+.camera-pip {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  width: 216px;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #08050a;
+  border: 1.5px solid var(--dark-border-hi);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.camera-pip.warn {
+  border-color: rgba(229, 155, 37, 0.8);
+}
+
+.camera-pip.alert {
+  border-color: rgba(232, 59, 91, 0.9);
+  box-shadow: 0 0 0 3px rgba(232, 59, 91, 0.25), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.camera-pip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+.camera-pip-footer {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(11, 7, 13, 0.78);
+  backdrop-filter: blur(6px);
+  color: var(--dark-text);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+/* Recruiter Report: Mach Proctor Dossier */
+.proctor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.proctor-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.proctor-summary-badge.band-unlikely,
+.proctor-band-pill.band-unlikely {
+  background: rgba(30, 158, 82, 0.09);
+  border-color: rgba(30, 158, 82, 0.28);
+  color: #157a3f;
+}
+
+.proctor-summary-badge.band-possible,
+.proctor-band-pill.band-possible {
+  background: rgba(217, 130, 20, 0.1);
+  border-color: rgba(217, 130, 20, 0.32);
+  color: #9c5700;
+}
+
+.proctor-summary-badge.band-likely,
+.proctor-band-pill.band-likely {
+  background: rgba(184, 36, 66, 0.1);
+  border-color: rgba(184, 36, 66, 0.34);
+  color: var(--danger);
+}
+
+.proctor-text-unlikely {
+  color: #157a3f;
+  font-weight: 600;
+}
+
+.proctor-text-possible {
+  color: #9c5700;
+  font-weight: 600;
+}
+
+.proctor-text-likely {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.proctor-signal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.proctor-signal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 15px;
+}
+
+.proctor-signal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.proctor-signal-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.proctor-band-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.proctor-bar-track {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.proctor-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.proctor-bar-fill.band-unlikely {
+  background: var(--live-green);
+}
+
+.proctor-bar-fill.band-possible {
+  background: #d98214;
+}
+
+.proctor-bar-fill.band-likely {
+  background: var(--danger);
+}
+
+.proctor-signal-reason {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--ink-soft);
+}
+
+.proctor-subblock {
+  margin-top: 20px;
+}
+
+.proctor-sublabel {
+  margin: 0 0 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.snapshot-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.snapshot-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-hi);
+}
+
+.snapshot-card.flagged {
+  border-color: rgba(184, 36, 66, 0.45);
+}
+
+.snapshot-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  background: #0d090f;
+}
+
+.snapshot-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px 2px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.snapshot-timestamp {
+  line-height: 1.3;
+}
+
+.snapshot-flag-tag {
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.snapshot-caption {
+  padding: 0 8px 8px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.integrity-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.integrity-row {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.integrity-event-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.integrity-time {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.integrity-sev {
+  display: inline-flex;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.integrity-sev.sev-low {
+  background: var(--surface-subtle);
+  color: var(--ink-soft);
+}
+
+.integrity-sev.sev-medium {
+  background: rgba(217, 130, 20, 0.12);
+  color: #9c5700;
+}
+
+.integrity-sev.sev-high {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.integrity-event-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.integrity-event-detail {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.snapshot-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 5, 12, 0.75);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.snapshot-modal {
+  width: 100%;
+  max-width: 560px;
+  background: var(--surface);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
+}
+
+.snapshot-modal-img {
+  width: 100%;
+  display: block;
+  background: #0b070d;
+}
+
+.snapshot-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.snapshot-modal-reason {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.snapshot-modal-time {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .precheck-grid,
+  .proctor-signal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .camera-pip {
+    width: 148px;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .integrity-row {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+}
+
+.precheck-media-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.precheck-camera-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.precheck-camera-label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--dark-muted);
+  white-space: nowrap;
+}
+
+.precheck-camera-select {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--dark-border-hi);
+  color: var(--dark-text);
+  font-size: 0.8rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.precheck-camera-select option {
+  background: #140e17;
+  color: #f6f2f6;
+}
+
+.precheck-camera-select:focus {
+  border-color: var(--pink-bloom);
+}
