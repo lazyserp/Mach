@@ -1951,8 +1951,8 @@ button:hover:not(:disabled) .arrow-nudge {
 
 .invite-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 170px));
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 180px));
+  gap: 28px;
   margin-bottom: 48px;
 }
 
@@ -2000,7 +2000,7 @@ button:hover:not(:disabled) .arrow-nudge {
   }
 
   .invite-stats {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 16px;
   }
 }

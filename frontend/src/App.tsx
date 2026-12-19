@@ -168,11 +168,6 @@ export default function App() {
 
             <div className="invite-stats enter-up" style={{ '--stagger': 4 } as React.CSSProperties}>
               <div className="invite-stat">
-                <div className="invite-stat-val">{inviteInfo.total_questions ?? 6}</div>
-                <div className="invite-stat-label">questions</div>
-              </div>
-
-              <div className="invite-stat">
                 <div className="invite-stat-val">{inviteInfo.duration_minutes ?? 10}</div>
                 <div className="invite-stat-label">minutes</div>
               </div>
