@@ -130,3 +130,64 @@ export interface InterviewDetail {
   answer_notes?: Array<{ section: string; question: string; summary: string }>;
   integrity_events?: Array<{ event: string; detail: string; timestamp: string }>;
 }
+
+export interface CreateRolePayload {
+  title: string;
+  job_description: string;
+  duration_minutes: InterviewDuration;
+  interview_type: InterviewType;
+  difficulty: InterviewDifficulty;
+  voice_name: string;
+  language_code: string;
+  additional_notes: string;
+}
+
+export interface RoleSummary {
+  id: string;
+  token: string;
+  title: string;
+  duration_minutes: number;
+  interview_type: InterviewType;
+  difficulty: InterviewDifficulty;
+  voice_name: string;
+  language_code: string;
+  created_at: string;
+  applicant_count: number;
+  completed_count: number;
+  avg_score_10: number | null;
+}
+
+export interface RoleApplicant {
+  id: string;
+  status: string;
+  candidate_name: string;
+  candidate_email: string;
+  role_title: string;
+  duration_minutes: number;
+  created_at: string;
+  overall_score_10: number | null;
+  recommendation: string | null;
+}
+
+export interface RoleDetail extends RoleSummary {
+  job_description: string;
+  additional_notes: string;
+  applicants: RoleApplicant[];
+}
+
+export interface PublicRoleInfo {
+  token: string;
+  title: string;
+  company_name: string;
+  job_description: string;
+  duration_minutes: number;
+  interview_type: InterviewType;
+  difficulty: InterviewDifficulty;
+  language_code: string;
+}
+
+export interface ApplyToRolePayload {
+  candidate_name: string;
+  candidate_email: string;
+  resume_text: string;
+}

@@ -1,6 +1,13 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { listMyInterviews } from '../lib/api';
-import type { CreateInterviewResponse, InterviewSummary, User } from '../types/interview';
+import { getRoleDetail, listMyInterviews, listMyRoles } from '../lib/api';
+import type {
+  CreateInterviewResponse,
+  InterviewSummary,
+  RoleDetail,
+  RoleSummary,
+  User,
+} from '../types/interview';
+import CreateRoleScreen from './CreateRoleScreen';
 import SegmentedControl from './SegmentedControl';
 import SetupScreen from './SetupScreen';
 
@@ -12,8 +19,9 @@ interface DashboardProps {
 }
 
 const RECRUITER_TABS = [
-  { value: 'list' as const, label: 'Interviews' },
-  { value: 'new' as const, label: 'New Screen' },
+  { value: 'roles' as const, label: 'Roles' },
+  { value: 'list' as const, label: 'All Screens' },
+  { value: 'new_role' as const, label: 'New Role' },
 ];
 
 const CANDIDATE_TABS = [
@@ -111,7 +119,6 @@ function EmptyScreenArt() {
         </clipPath>
       </defs>
 
-      {/* Grainient dark-plum-crimson-rose backing card (fans on hover) */}
       <g className="empty-art-back">
         <g clipPath={`url(#${clipId})`}>
           <rect
@@ -134,7 +141,6 @@ function EmptyScreenArt() {
         </g>
       </g>
 
-      {/* Crisp foreground white screen card (fans subtly on hover) */}
       <g className="empty-art-front">
         <g transform="rotate(3 83 54)">
           <rect
@@ -175,53 +181,88 @@ export default function Dashboard({
   onLogout,
 }: DashboardProps) {
   const isRecruiter = user.role === 'recruiter';
-  const [recruiterTab, setRecruiterTab] = useState<'list' | 'new'>('list');
+  const [recruiterTab, setRecruiterTab] = useState<'roles' | 'list' | 'new_role' | 'new_screen'>(
+    'roles',
+  );
   const [candidateTab, setCandidateTab] = useState<'practice' | 'reports' | 'new'>('practice');
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
+  const [roles, setRoles] = useState<RoleSummary[]>([]);
+  const [selectedRole, setSelectedRole] = useState<RoleDetail | null>(null);
+  const [loadingRoleDetail, setLoadingRoleDetail] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [copiedId, setCopiedId] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
   const [latestLink, setLatestLink] = useState('');
 
-  async function refreshList() {
+  async function refreshAll() {
     setLoading(true);
     setError('');
     try {
-      const rows = await listMyInterviews();
-      setInterviews(rows);
+      if (isRecruiter) {
+        const [rows, roleRows] = await Promise.all([listMyInterviews(), listMyRoles()]);
+        setInterviews(rows);
+        setRoles(roleRows);
+      } else {
+        const rows = await listMyInterviews();
+        setInterviews(rows);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load interviews');
+      setError(err instanceof Error ? err.message : 'Failed to load workspace');
     }
     setLoading(false);
   }
 
   useEffect(() => {
-    refreshList();
+    void refreshAll();
   }, []);
 
   function getInviteUrl(interviewId: string): string {
     return `${window.location.origin}/interview/${interviewId}`;
   }
 
-  async function handleCopyLink(interviewId: string) {
-    const url = getInviteUrl(interviewId);
+  function getApplyUrl(roleToken: string): string {
+    return `${window.location.origin}/apply/${roleToken}`;
+  }
+
+  async function handleCopyUrl(url: string, key: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedId(interviewId);
-      window.setTimeout(() => setCopiedId(''), 2000);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(''), 2000);
     } catch {
-      window.prompt('Copy interview link:', url);
+      window.prompt('Copy link:', url);
     }
   }
 
-  function handleCreated(res: CreateInterviewResponse, candidateName: string) {
+  async function handleOpenRole(roleId: string) {
+    setLoadingRoleDetail(true);
+    setError('');
+    try {
+      const detail = await getRoleDetail(roleId);
+      setSelectedRole(detail);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load role applicants');
+    } finally {
+      setLoadingRoleDetail(false);
+    }
+  }
+
+  function handleCreatedScreen(res: CreateInterviewResponse, candidateName: string) {
     if (isRecruiter) {
       setLatestLink(getInviteUrl(res.interview_id));
       setRecruiterTab('list');
-      void refreshList();
+      void refreshAll();
     } else {
       onStartPractice(res, candidateName);
     }
+  }
+
+  function handleCreatedRole(role: RoleSummary, applyPath: string) {
+    setLatestLink(`${window.location.origin}${applyPath}`);
+    setSelectedRole(null);
+    setRecruiterTab('roles');
+    void refreshAll();
+    void role;
   }
 
   const firstName = (user.full_name || 'there').trim().split(/\s+/)[0];
@@ -242,9 +283,12 @@ export default function Dashboard({
   // === RECRUITER WORKSPACE ===
   if (isRecruiter) {
     const recruiterSubtitle =
-      interviews.length === 0
-        ? 'No screens live yet.'
-        : `${countWords(interviews.length, 'screen', 'screens')} in your pipeline.`;
+      roles.length === 0 && interviews.length === 0
+        ? 'No roles live yet.'
+        : `${countWords(roles.length, 'open role', 'open roles')} · ${countWords(interviews.length, 'screen', 'screens')}.`;
+
+    const activeNavTab: 'roles' | 'list' | 'new_role' =
+      recruiterTab === 'new_screen' ? 'list' : recruiterTab;
 
     return (
       <div className="page-shell">
@@ -258,9 +302,10 @@ export default function Dashboard({
           <nav className="nav-center" aria-label="Recruiter navigation">
             <SegmentedControl
               options={RECRUITER_TABS}
-              value={recruiterTab}
+              value={activeNavTab}
               onChange={(next) => {
-                if (next === 'new') setLatestLink('');
+                setSelectedRole(null);
+                if (next === 'new_role') setLatestLink('');
                 setRecruiterTab(next);
               }}
               variant="dark"
@@ -279,16 +324,138 @@ export default function Dashboard({
         </header>
 
         <main className="container container-wide">
-          {recruiterTab === 'new' ? (
-            <div key="recruiter-new" className="stage-swap">
+          {recruiterTab === 'new_role' ? (
+            <div key="recruiter-new-role" className="stage-swap">
+              <CreateRoleScreen
+                onCreated={handleCreatedRole}
+                onCancel={() => setRecruiterTab('roles')}
+              />
+            </div>
+          ) : recruiterTab === 'new_screen' ? (
+            <div key="recruiter-new-screen" className="stage-swap">
               <SetupScreen
                 role="recruiter"
-                onCreated={handleCreated}
+                onCreated={handleCreatedScreen}
                 onCancel={() => setRecruiterTab('list')}
               />
             </div>
+          ) : selectedRole ? (
+            /* === ROLE APPLICANTS PIPELINE (RANKED BY SCORE) === */
+            <div key={`role-${selectedRole.id}`} className="stage-swap">
+              <div className="dash-head">
+                <div>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ marginBottom: 14 }}
+                    onClick={() => setSelectedRole(null)}
+                  >
+                    ← All Roles
+                  </button>
+                  <p className="section-label">
+                    Role Pipeline · {selectedRole.duration_minutes} mins · {selectedRole.difficulty}
+                  </p>
+                  <h1 className="headline-sm">
+                    {selectedRole.title}.{' '}
+                    <span className="headline-muted-inline">
+                      {countWords(selectedRole.applicants.length, 'applicant', 'applicants')} ranked
+                      by score.
+                    </span>
+                  </h1>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-accent"
+                  onClick={() =>
+                    void handleCopyUrl(getApplyUrl(selectedRole.token), `role-${selectedRole.id}`)
+                  }
+                >
+                  <span>
+                    {copiedKey === `role-${selectedRole.id}`
+                      ? 'Apply Link Copied'
+                      : 'Copy Apply Link'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="invite-banner">
+                <p className="section-label">Reusable Candidate Apply Link</p>
+                <div className="invite-banner-row">
+                  <code className="mono invite-url">{getApplyUrl(selectedRole.token)}</code>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() =>
+                      void handleCopyUrl(
+                        getApplyUrl(selectedRole.token),
+                        `banner-${selectedRole.id}`,
+                      )
+                    }
+                  >
+                    {copiedKey === `banner-${selectedRole.id}` ? 'Copied' : 'Copy Link'}
+                  </button>
+                </div>
+              </div>
+
+              {selectedRole.applicants.length === 0 ? (
+                <div className="empty-card">
+                  <div className="empty-card-copy">
+                    <h2 className="empty-card-title">No applicants yet.</h2>
+                    <p className="empty-card-desc">
+                      Share the apply link above. Each candidate enters their details, uploads their
+                      PDF/DOCX resume, and interviews with Mach automatically.
+                    </p>
+                  </div>
+                  <div className="empty-card-art">
+                    <EmptyScreenArt />
+                  </div>
+                </div>
+              ) : (
+                <div className="session-list">
+                  {selectedRole.applicants.map((app, idx) => (
+                    <div
+                      key={app.id}
+                      className="session-card enter-up"
+                      style={{ '--stagger': Math.min(idx, 10) } as CSSProperties}
+                    >
+                      <div className="session-left">
+                        <ScoreRing score10={app.overall_score_10} stagger={idx} />
+                        <div className="session-info">
+                          <div className="session-title">
+                            #{idx + 1} · {app.candidate_name || 'Unnamed Applicant'}
+                          </div>
+                          <div className="session-meta">
+                            {app.candidate_email ? `${app.candidate_email} · ` : ''}
+                            {formatDate(app.created_at)} · {app.status}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="session-actions">
+                        <span className={app.status === 'completed' ? 'pill pill-green' : 'pill'}>
+                          {app.status}
+                        </span>
+                        {app.status === 'completed' && (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => onOpenReport(app.id)}
+                          >
+                            <span>Report</span>
+                            <span className="arrow-nudge" aria-hidden="true">
+                              →
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
-            <div key="recruiter-list" className="stage-swap">
+            <div key={`recruiter-${recruiterTab}`} className="stage-swap">
               <div className="dash-head enter-up" style={{ '--stagger': 0 } as CSSProperties}>
                 <div>
                   <p className="section-label">Recruiter Workspace</p>
@@ -298,23 +465,37 @@ export default function Dashboard({
                   </h1>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-accent"
-                  onClick={() => {
-                    setLatestLink('');
-                    setRecruiterTab('new');
-                  }}
-                >
-                  <span>+ New Screen</span>
-                </button>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {recruiterTab === 'list' && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        setLatestLink('');
+                        setRecruiterTab('new_screen');
+                      }}
+                    >
+                      + Single Invite
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-accent"
+                    onClick={() => {
+                      setLatestLink('');
+                      setRecruiterTab('new_role');
+                    }}
+                  >
+                    <span>+ New Role</span>
+                  </button>
+                </div>
               </div>
 
-              {/* 4 Rounded KPI Cards (4th card in Spectral Dark obsidian-plum-crimson-rose) */}
+              {/* 4 Rounded KPI Cards */}
               <div className="kpi-grid">
                 <div className="kpi-card enter-up" style={{ '--stagger': 1 } as CSSProperties}>
-                  <div className="kpi-label">Total Links</div>
-                  <div className="kpi-value">{interviews.length}</div>
+                  <div className="kpi-label">Open Roles</div>
+                  <div className="kpi-value">{roles.length}</div>
                 </div>
                 <div className="kpi-card enter-up" style={{ '--stagger': 2 } as CSSProperties}>
                   <div className="kpi-label">Completed</div>
@@ -333,21 +514,22 @@ export default function Dashboard({
                 </div>
               </div>
 
-              {/* Newly generated invite link banner */}
+              {/* Newly generated shareable link banner */}
               {latestLink && (
                 <div className="invite-banner stage-swap">
-                  <p className="section-label">Invite Link Ready</p>
+                  <p className="section-label">
+                    {latestLink.includes('/apply/')
+                      ? 'Reusable Role Apply Link Ready'
+                      : 'Invite Link Ready'}
+                  </p>
                   <div className="invite-banner-row">
                     <code className="mono invite-url">{latestLink}</code>
                     <button
                       type="button"
                       className="btn-primary"
-                      onClick={() => {
-                        const id = latestLink.split('/').pop() || '';
-                        void handleCopyLink(id);
-                      }}
+                      onClick={() => void handleCopyUrl(latestLink, 'latest')}
                     >
-                      {copiedId && latestLink.endsWith(copiedId) ? 'Copied' : 'Copy Link'}
+                      {copiedKey === 'latest' ? 'Copied' : 'Copy Link'}
                     </button>
                   </div>
                 </div>
@@ -355,28 +537,98 @@ export default function Dashboard({
 
               {error && <p className="error-text">{error}</p>}
 
-              {loading ? (
-                <p className="subtitle">Loading interviews...</p>
+              {loading || loadingRoleDetail ? (
+                <p className="subtitle">Loading workspace...</p>
+              ) : recruiterTab === 'roles' ? (
+                roles.length === 0 ? (
+                  <div className="empty-card enter-up" style={{ '--stagger': 5 } as CSSProperties}>
+                    <div className="empty-card-copy">
+                      <h2 className="empty-card-title">Create your first hiring role.</h2>
+                      <p className="empty-card-desc">
+                        Set the JD, difficulty, and voice once. Mach. gives you a reusable apply
+                        link—every candidate uploads their resume and interviews on their schedule.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => setRecruiterTab('new_role')}
+                      >
+                        <span>Create first role</span>
+                        <span className="arrow-nudge" aria-hidden="true">
+                          →
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="empty-card-art">
+                      <EmptyScreenArt />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="session-list">
+                    {roles.map((r, idx) => (
+                      <div
+                        key={r.id}
+                        className="session-card enter-up"
+                        style={{ '--stagger': Math.min(idx + 5, 12) } as CSSProperties}
+                      >
+                        <div className="session-left">
+                          <ScoreRing score10={r.avg_score_10} stagger={idx} />
+                          <div className="session-info">
+                            <div className="session-title">{r.title}</div>
+                            <div className="session-meta">
+                              {r.duration_minutes} MIN · {r.difficulty} ·{' '}
+                              {r.applicant_count}{' '}
+                              {r.applicant_count === 1 ? 'APPLICANT' : 'APPLICANTS'} ·{' '}
+                              {formatDate(r.created_at)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="session-actions">
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() =>
+                              void handleCopyUrl(getApplyUrl(r.token), `apply-${r.id}`)
+                            }
+                          >
+                            {copiedKey === `apply-${r.id}` ? 'Copied' : 'Copy Apply Link'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => void handleOpenRole(r.id)}
+                          >
+                            <span>Applicants</span>
+                            <span className="arrow-nudge" aria-hidden="true">
+                              →
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
               ) : interviews.length === 0 ? (
                 <div className="empty-card enter-up" style={{ '--stagger': 5 } as CSSProperties}>
                   <div className="empty-card-copy">
-                    <h2 className="empty-card-title">Create your first technical screen.</h2>
+                    <h2 className="empty-card-title">No screens completed yet.</h2>
                     <p className="empty-card-desc">
-                      Set the role, and Mach. gives you a shareable link. Candidates interview
-                      whenever they like.
+                      Create a reusable Role link or send a single candidate invite to start
+                      collecting voice dossiers.
                     </p>
                     <button
                       type="button"
                       className="btn-primary"
-                      onClick={() => setRecruiterTab('new')}
+                      onClick={() => setRecruiterTab('new_role')}
                     >
-                      <span>Create first screen</span>
+                      <span>Create role</span>
                       <span className="arrow-nudge" aria-hidden="true">
                         →
                       </span>
                     </button>
                   </div>
-
                   <div className="empty-card-art">
                     <EmptyScreenArt />
                   </div>
@@ -411,9 +663,11 @@ export default function Dashboard({
                         <button
                           type="button"
                           className="btn-ghost"
-                          onClick={() => handleCopyLink(item.id)}
+                          onClick={() =>
+                            void handleCopyUrl(getInviteUrl(item.id), `iv-${item.id}`)
+                          }
                         >
-                          {copiedId === item.id ? 'Copied' : 'Copy Link'}
+                          {copiedKey === `iv-${item.id}` ? 'Copied' : 'Copy Link'}
                         </button>
 
                         {item.status === 'completed' && (
@@ -488,7 +742,7 @@ export default function Dashboard({
             <SetupScreen
               role="candidate"
               defaultName={user.full_name}
-              onCreated={handleCreated}
+              onCreated={handleCreatedScreen}
               onCancel={() => setCandidateTab('practice')}
             />
           </div>

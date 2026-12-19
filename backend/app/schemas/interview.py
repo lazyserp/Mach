@@ -47,3 +47,20 @@ class CreateInterviewRequest(BaseModel):
     voice_name: str = "Kore"
     language_code: str = "en-IN"
     additional_notes: str = Field(default="", max_length=1500)
+
+
+class CreateRoleRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    job_description: str = Field(min_length=20)
+    duration_minutes: Literal[10, 30] = 10
+    interview_type: Literal["general", "technical"] = "general"
+    difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
+    voice_name: str = "Kore"
+    language_code: str = "en-IN"
+    additional_notes: str = Field(default="", max_length=1500)
+
+
+class ApplyToRoleRequest(BaseModel):
+    candidate_name: str = Field(min_length=1, max_length=120)
+    candidate_email: str = Field(min_length=3, max_length=160)
+    resume_text: str = Field(min_length=20)

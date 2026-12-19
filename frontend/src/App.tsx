@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ApplyRoleScreen from './components/ApplyRoleScreen';
 import AuthScreen from './components/AuthScreen';
 import Dashboard from './components/Dashboard';
 import InterviewRoom, { type InterviewResult } from './components/InterviewRoom';
@@ -12,7 +13,14 @@ function getInviteIdFromUrl(): string | null {
   return match ? match[1] : null;
 }
 
+// Checks if the browser URL is a reusable role application link: /apply/<role_token>
+function getApplyTokenFromUrl(): string | null {
+  const match = window.location.pathname.match(/^\/apply\/([^/]+)$/);
+  return match ? match[1] : null;
+}
+
 export default function App() {
+  const applyToken = getApplyTokenFromUrl();
   const inviteId = getInviteIdFromUrl();
 
   // Direct Invite Link state (account-free candidate flow)
@@ -23,7 +31,7 @@ export default function App() {
 
   // Authenticated app state
   const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(!inviteId);
+  const [authLoading, setAuthLoading] = useState(!inviteId && !applyToken);
   const [activeInterview, setActiveInterview] = useState<{
     id: string;
     roleTitle: string;
@@ -67,7 +75,7 @@ export default function App() {
 
   // 2. Otherwise check if the user already has a login cookie
   useEffect(() => {
-    if (inviteId) return;
+    if (inviteId || applyToken) return;
 
     async function loadUser() {
       try {
@@ -81,6 +89,11 @@ export default function App() {
 
     loadUser();
   }, [inviteId]);
+
+  // === REUSABLE ROLE APPLY LINK FLOW (/apply/:role_token — no login required) ===
+  if (applyToken) {
+    return <ApplyRoleScreen roleToken={applyToken} />;
+  }
 
   // === DIRECT INVITE LINK FLOW (/interview/:id — no login required) ===
   if (inviteId) {

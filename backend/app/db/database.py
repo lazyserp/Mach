@@ -1,4 +1,5 @@
 import json
+import secrets
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -39,6 +40,23 @@ def init_db() -> None:
                 voice_name TEXT NOT NULL DEFAULT 'Kore',
                 language_code TEXT NOT NULL DEFAULT 'en-IN',
                 additional_notes TEXT NOT NULL DEFAULT '',
+                role_id TEXT,
+                candidate_email TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS roles (
+                id TEXT PRIMARY KEY,
+                token TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                job_description TEXT NOT NULL,
+                duration_minutes INTEGER NOT NULL DEFAULT 10,
+                interview_type TEXT NOT NULL DEFAULT 'general',
+                difficulty TEXT NOT NULL DEFAULT 'standard',
+                voice_name TEXT NOT NULL DEFAULT 'Kore',
+                language_code TEXT NOT NULL DEFAULT 'en-IN',
+                additional_notes TEXT NOT NULL DEFAULT '',
+                created_by_user_id TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
 
@@ -63,6 +81,8 @@ def init_db() -> None:
             ("voice_name", "TEXT NOT NULL DEFAULT 'Kore'"),
             ("language_code", "TEXT NOT NULL DEFAULT 'en-IN'"),
             ("additional_notes", "TEXT NOT NULL DEFAULT ''"),
+            ("role_id", "TEXT"),
+            ("candidate_email", "TEXT NOT NULL DEFAULT ''"),
         ]
         for col_name, col_def in migrations:
             if col_name not in cols:
@@ -134,6 +154,8 @@ def create_interview(
     voice_name: str = "Kore",
     language_code: str = "en-IN",
     additional_notes: str = "",
+    role_id: str | None = None,
+    candidate_email: str = "",
 ) -> str:
     interview_id = uuid.uuid4().hex
     created_at = datetime.now(timezone.utc).isoformat()
@@ -145,8 +167,9 @@ def create_interview(
                 id, mode, candidate_name, role_title,
                 job_description, resume_text, plan_json, created_at,
                 created_by_user_id, duration_minutes, interview_type,
-                difficulty, voice_name, language_code, additional_notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                difficulty, voice_name, language_code, additional_notes,
+                role_id, candidate_email
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 interview_id,
@@ -164,6 +187,8 @@ def create_interview(
                 voice_name,
                 language_code,
                 additional_notes,
+                role_id,
+                candidate_email.strip().lower(),
             ),
         )
         conn.commit()
@@ -213,6 +238,8 @@ def get_interview(interview_id: str) -> dict | None:
         "voice_name": row["voice_name"] if "voice_name" in row.keys() else "Kore",
         "language_code": row["language_code"] if "language_code" in row.keys() else "en-IN",
         "additional_notes": row["additional_notes"] if "additional_notes" in row.keys() else "",
+        "role_id": row["role_id"] if "role_id" in row.keys() else None,
+        "candidate_email": row["candidate_email"] if "candidate_email" in row.keys() else "",
     }
 
 
@@ -288,5 +315,199 @@ def list_interviews_for_user(user_id: str) -> list[dict]:
             }
         )
     return results
+
+
+def create_role(
+    title: str,
+    job_description: str,
+    created_by_user_id: str,
+    duration_minutes: int = 10,
+    interview_type: str = "general",
+    difficulty: str = "standard",
+    voice_name: str = "Kore",
+    language_code: str = "en-IN",
+    additional_notes: str = "",
+) -> dict:
+    role_id = uuid.uuid4().hex
+    token = secrets.token_urlsafe(8)
+    created_at = datetime.now(timezone.utc).isoformat()
+    conn = _get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO roles (
+                id, token, title, job_description, duration_minutes,
+                interview_type, difficulty, voice_name, language_code,
+                additional_notes, created_by_user_id, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                role_id,
+                token,
+                title.strip(),
+                job_description.strip(),
+                duration_minutes,
+                interview_type,
+                difficulty,
+                voice_name,
+                language_code,
+                additional_notes.strip(),
+                created_by_user_id,
+                created_at,
+            ),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return {
+        "id": role_id,
+        "token": token,
+        "title": title.strip(),
+        "job_description": job_description.strip(),
+        "duration_minutes": duration_minutes,
+        "interview_type": interview_type,
+        "difficulty": difficulty,
+        "voice_name": voice_name,
+        "language_code": language_code,
+        "additional_notes": additional_notes.strip(),
+        "created_by_user_id": created_by_user_id,
+        "created_at": created_at,
+    }
+
+
+def list_roles_for_user(user_id: str) -> list[dict]:
+    conn = _get_connection()
+    try:
+        role_rows = conn.execute(
+            """
+            SELECT * FROM roles
+            WHERE created_by_user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+
+        interview_rows = conn.execute(
+            """
+            SELECT role_id, status, scorecard_json
+            FROM interviews
+            WHERE created_by_user_id = ? AND role_id IS NOT NULL
+            """,
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    stats: dict[str, dict] = {}
+    for iv in interview_rows:
+        rid = iv["role_id"]
+        bucket = stats.setdefault(rid, {"total": 0, "completed": 0, "scores": []})
+        bucket["total"] += 1
+        if iv["status"] == "completed":
+            bucket["completed"] += 1
+            if iv["scorecard_json"]:
+                sc = json.loads(iv["scorecard_json"])
+                if sc and sc.get("overall_score_10") is not None:
+                    bucket["scores"].append(float(sc["overall_score_10"]))
+
+    results: list[dict] = []
+    for r in role_rows:
+        st = stats.get(r["id"], {"total": 0, "completed": 0, "scores": []})
+        scores = st["scores"]
+        avg = round(sum(scores) / len(scores), 1) if scores else None
+        results.append(
+            {
+                "id": r["id"],
+                "token": r["token"],
+                "title": r["title"],
+                "duration_minutes": r["duration_minutes"],
+                "interview_type": r["interview_type"],
+                "difficulty": r["difficulty"],
+                "voice_name": r["voice_name"],
+                "language_code": r["language_code"],
+                "created_at": r["created_at"],
+                "applicant_count": st["total"],
+                "completed_count": st["completed"],
+                "avg_score_10": avg,
+            }
+        )
+    return results
+
+
+def get_role_by_token(token: str) -> dict | None:
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT r.*, u.company_name
+            FROM roles r
+            LEFT JOIN users u ON u.id = r.created_by_user_id
+            WHERE r.token = ?
+            """,
+            (token,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    return dict(row) if row else None
+
+
+def get_role_with_applicants(role_id: str, user_id: str) -> dict | None:
+    conn = _get_connection()
+    try:
+        role_row = conn.execute(
+            "SELECT * FROM roles WHERE id = ? AND created_by_user_id = ?",
+            (role_id, user_id),
+        ).fetchone()
+        if not role_row:
+            return None
+
+        app_rows = conn.execute(
+            """
+            SELECT id, status, candidate_name, candidate_email, role_title,
+                   scorecard_json, duration_minutes, created_at
+            FROM interviews
+            WHERE role_id = ?
+            ORDER BY created_at DESC
+            """,
+            (role_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    applicants: list[dict] = []
+    for row in app_rows:
+        sc = json.loads(row["scorecard_json"]) if row["scorecard_json"] else None
+        applicants.append(
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "candidate_name": row["candidate_name"],
+                "candidate_email": row["candidate_email"] if "candidate_email" in row.keys() else "",
+                "role_title": row["role_title"],
+                "duration_minutes": row["duration_minutes"],
+                "created_at": row["created_at"],
+                "overall_score_10": sc.get("overall_score_10") if sc else None,
+                "recommendation": sc.get("recommendation") if sc else None,
+            }
+        )
+
+    # Rank highest-scoring completed applicants first, then newest
+    applicants.sort(
+        key=lambda a: (
+            a["overall_score_10"] is not None,
+            a["overall_score_10"] if a["overall_score_10"] is not None else -1.0,
+            a["created_at"],
+        ),
+        reverse=True,
+    )
+
+    role_dict = dict(role_row)
+    role_dict["applicants"] = applicants
+    return role_dict
 
     

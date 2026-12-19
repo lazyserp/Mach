@@ -5,7 +5,11 @@ from fastapi import APIRouter, HTTPException, WebSocket,Depends, File, UploadFil
 from app.core.config import settings
 from app.db import database as db
 from app.modes import list_modes
-from app.schemas.interview import CreateInterviewRequest
+from app.schemas.interview import (
+    ApplyToRoleRequest,
+    CreateInterviewRequest,
+    CreateRoleRequest,
+)
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
 from app.api.auth import get_current_user
@@ -134,6 +138,120 @@ def get_interview_for_recruiter(interview_id: str, user: dict = Depends(get_curr
         raise HTTPException(status_code=403, detail="Access denied")
 
     return record
+
+
+# === ROLE-CENTRIC PIPELINE (Reusable /apply/:role_token links) ===
+@router.post("/api/roles", status_code=201)
+def create_role_endpoint(payload: CreateRoleRequest, user: dict = Depends(get_current_user)):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
+    role = db.create_role(
+        title=payload.title,
+        job_description=payload.job_description,
+        created_by_user_id=user["id"],
+        duration_minutes=payload.duration_minutes,
+        interview_type=payload.interview_type,
+        difficulty=payload.difficulty,
+        voice_name=payload.voice_name.strip() or settings.default_voice_name,
+        language_code=payload.language_code.strip() or settings.default_language_code,
+        additional_notes=payload.additional_notes,
+    )
+    return {
+        "role": role,
+        "apply_path": f"/apply/{role['token']}",
+    }
+
+
+@router.get("/api/roles")
+def list_roles_endpoint(user: dict = Depends(get_current_user)):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
+    return {"roles": db.list_roles_for_user(user["id"])}
+
+
+@router.get("/api/roles/{role_id}")
+def get_role_detail_endpoint(role_id: str, user: dict = Depends(get_current_user)):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
+    detail = db.get_role_with_applicants(role_id, user["id"])
+    if not detail:
+        raise HTTPException(status_code=404, detail="Role not found")
+    return detail
+
+
+@router.get("/api/apply/{role_token}")
+def get_public_role_endpoint(role_token: str):
+    role = db.get_role_by_token(role_token)
+    if not role:
+        raise HTTPException(status_code=404, detail="Role link not found")
+
+    return {
+        "token": role["token"],
+        "title": role["title"],
+        "company_name": role.get("company_name") or "",
+        "job_description": role["job_description"],
+        "duration_minutes": role["duration_minutes"],
+        "interview_type": role["interview_type"],
+        "difficulty": role["difficulty"],
+        "language_code": role["language_code"],
+    }
+
+
+@router.post("/api/apply/{role_token}/parse-resume")
+async def parse_public_role_resume(role_token: str, file: UploadFile = File(...)):
+    if not db.get_role_by_token(role_token):
+        raise HTTPException(status_code=404, detail="Role link not found")
+
+    content = await file.read()
+    try:
+        text = await asyncio.to_thread(extract_resume_text, file.filename or "", content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {"filename": file.filename or "resume", "text": text, "char_count": len(text)}
+
+
+@router.post("/api/apply/{role_token}/start", status_code=201)
+async def start_role_application_endpoint(role_token: str, payload: ApplyToRoleRequest):
+    role = db.get_role_by_token(role_token)
+    if not role:
+        raise HTTPException(status_code=404, detail="Role link not found")
+
+    plan = await asyncio.to_thread(
+        generate_interview_plan,
+        role["job_description"],
+        payload.resume_text,
+        role["duration_minutes"],
+        role["interview_type"],
+        role["difficulty"],
+        role["additional_notes"],
+    )
+    interview_id = db.create_interview(
+        job_description=role["job_description"],
+        resume_text=payload.resume_text,
+        plan=plan,
+        mode="recruiter",
+        candidate_name=payload.candidate_name.strip(),
+        created_by_user_id=role["created_by_user_id"],
+        duration_minutes=role["duration_minutes"],
+        interview_type=role["interview_type"],
+        difficulty=role["difficulty"],
+        voice_name=role["voice_name"],
+        language_code=role["language_code"],
+        additional_notes=role["additional_notes"],
+        role_id=role["id"],
+        candidate_email=payload.candidate_email,
+    )
+
+    return {
+        "interview_id": interview_id,
+        "role_title": role["title"],
+        "duration_minutes": role["duration_minutes"],
+        "total_questions": len(plan.questions),
+    }
 
 
 @router.websocket("/ws/interview/{interview_id}")
