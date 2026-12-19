@@ -194,8 +194,9 @@ function InviteRoute() {
         <div className="invite-footer-inner">
           <span className="invite-disclosure-label">Interview Disclosure</span>
           <span className="invite-disclosure-text">
-            An AI interviewer conducts this interview. Your transcript and tab focus are shared with
-            the hiring team.
+            An AI interviewer conducts this interview. Your camera stays on for integrity
+            verification, and your transcript, periodic snapshots, and focus telemetry are shared
+            with the hiring team for human review.
           </span>
         </div>
       </footer>
@@ -350,6 +351,8 @@ function ReportRoute({ user }: { user: User }) {
       transcript={detail.transcript ?? []}
       answerNotes={detail.answer_notes ?? []}
       integrityEvents={detail.integrity_events ?? []}
+      proctorSnapshots={detail.proctor_snapshots ?? []}
+      proctorReport={detail.proctor_report ?? detail.scorecard?.proctor_report ?? null}
       onBack={() => navigate(fallbackHome)}
     />
   );

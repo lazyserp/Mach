@@ -68,6 +68,45 @@ export interface EvidenceReport {
   suggested_followups: string[];
 }
 
+export interface IntegrityEvent {
+  event: string;
+  detail: string;
+  severity?: 'low' | 'medium' | 'high';
+  category?: 'another_person' | 'candidate_behavior' | 'answer_authenticity' | 'environment';
+  elapsed_sec?: number;
+  timestamp: string;
+}
+
+export interface ProctorSnapshot {
+  filename?: string;
+  url?: string;
+  image_data_url?: string;
+  reason: string;
+  elapsed_sec: number;
+  flagged: boolean;
+  timestamp: string;
+}
+
+export type ProctorRiskBand = 'unlikely' | 'possible' | 'likely';
+
+export interface ProctorSignal {
+  key: 'another_person' | 'candidate_behavior' | 'answer_authenticity' | 'environment_integrity';
+  label: string;
+  score: number;
+  band: ProctorRiskBand;
+  reason: string;
+  event_count: number;
+}
+
+export interface ProctorReport {
+  overall_score: number;
+  risk_band: ProctorRiskBand;
+  summary: string;
+  total_events: number;
+  snapshot_count: number;
+  signals: ProctorSignal[];
+}
+
 export interface Scorecard {
   model: string;
   overall_score_10: number;
@@ -78,6 +117,7 @@ export interface Scorecard {
   integrity_flag_count: number;
   output_tokens_billed: number;
   evidence?: EvidenceReport | null;
+  proctor_report?: ProctorReport | null;
 }
 
 export type UserRole = 'candidate' | 'recruiter';
@@ -128,7 +168,9 @@ export interface InterviewDetail {
   transcript?: TranscriptTurn[];
   scorecard?: Scorecard | null;
   answer_notes?: Array<{ section: string; question: string; summary: string }>;
-  integrity_events?: Array<{ event: string; detail: string; timestamp: string }>;
+  integrity_events?: IntegrityEvent[];
+  proctor_snapshots?: ProctorSnapshot[];
+  proctor_report?: ProctorReport | null;
 }
 
 export interface CreateRolePayload {

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { getInterviewWsUrl } from '../lib/api';
 import { MicRecorder, PcmAudioPlayer } from '../lib/audio';
+import {
+  exitBrowserFullscreen,
+  listVideoInputDevices,
+  ProctorEngine,
+  requestBrowserFullscreen,
+  requestCameraStream,
+  type ProctorFaceStatus,
+} from '../lib/proctor';
 import type { Scorecard, TranscriptTurn } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
 
@@ -29,11 +37,37 @@ function formatTimer(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function getFaceBadge(faceStatus: ProctorFaceStatus): { label: string; tone: 'ok' | 'warn' | 'alert' } {
+  switch (faceStatus) {
+    case 'ok':
+      return { label: 'Proctored', tone: 'ok' };
+    case 'initializing':
+      return { label: 'Calibrating', tone: 'ok' };
+    case 'looking_away':
+      return { label: 'Look at Screen', tone: 'warn' };
+    case 'no_face':
+      return { label: 'Face Not Visible', tone: 'alert' };
+    case 'multiple_faces':
+      return { label: 'Multiple Faces', tone: 'alert' };
+    case 'camera_covered':
+      return { label: 'Camera Covered', tone: 'alert' };
+    case 'camera_off':
+      return { label: 'Camera Off', tone: 'alert' };
+  }
+}
+
 export default function InterviewRoom({
   interviewId,
   candidateName,
   onEnded,
 }: InterviewRoomProps) {
+  const [phase, setPhase] = useState<'precheck' | 'interview'>('precheck');
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [cameraRequesting, setCameraRequesting] = useState(true);
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+
   const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [revealStage, setRevealStage] = useState<'loading' | 'expanding' | 'fading' | 'done'>(
     'loading',
@@ -47,34 +81,165 @@ export default function InterviewRoom({
   const [userText, setUserText] = useState('');
   const [error, setError] = useState('');
 
-  // Refs hold live objects (WebSocket, mic, audio player, bar DOM nodes) across re-renders
+  // Live proctoring UI state
+  const [faceStatus, setFaceStatus] = useState<ProctorFaceStatus>('initializing');
+  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [proctorNotice, setProctorNotice] = useState('');
+
+  // Refs hold live objects (WebSocket, mic, audio player, camera stream, proctor engine)
   const wsRef = useRef<WebSocket | null>(null);
   const micRef = useRef<MicRecorder | null>(null);
   const playerRef = useRef<PcmAudioPlayer | null>(null);
+  const proctorRef = useRef<ProctorEngine | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const barRefs = useRef<Array<HTMLDivElement | null>>([]);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
   const finishedRef = useRef(false);
   const clearUserOnNextMachRef = useRef(false);
   const machSpeakingRef = useRef(false);
   const machThinkingRef = useRef(false);
+  const noticeTimerRef = useRef<number | null>(null);
   const onEndedRef = useRef(onEnded);
 
   onEndedRef.current = onEnded;
   machSpeakingRef.current = machSpeaking;
   machThinkingRef.current = machThinking;
 
+  function showTransientNotice(message: string) {
+    setProctorNotice(message);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setProctorNotice('');
+    }, 4500);
+  }
+
+  async function initPrecheckCamera(deviceId?: string) {
+    setCameraRequesting(true);
+    setCameraError('');
+    try {
+      if (cameraStreamRef.current) {
+        cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+        cameraStreamRef.current = null;
+      }
+      const stream = await requestCameraStream(deviceId || undefined);
+      cameraStreamRef.current = stream;
+      if (previewVideoRef.current) {
+        previewVideoRef.current.srcObject = stream;
+        await previewVideoRef.current.play().catch(() => {});
+      }
+
+      const activeTrack = stream.getVideoTracks()[0];
+      const activeId = activeTrack?.getSettings()?.deviceId || deviceId || '';
+      const devices = await listVideoInputDevices();
+      setVideoDevices(devices);
+      if (activeId) {
+        setSelectedDeviceId(activeId);
+      } else if (devices.length > 0) {
+        setSelectedDeviceId(devices[0].deviceId);
+      }
+      setCameraReady(true);
+    } catch {
+      setCameraReady(false);
+      setCameraError(
+        'Camera access is required for proctored interviews. Please allow camera permission in Chrome and try again.',
+      );
+    } finally {
+      setCameraRequesting(false);
+    }
+  }
+
+  // Acquire webcam during pre-check (triggers Chrome's permission prompt if not yet granted)
+  useEffect(() => {
+    if (phase !== 'precheck') return;
+    let active = true;
+
+    async function setup() {
+      setCameraRequesting(true);
+      setCameraError('');
+      try {
+        const stream = await requestCameraStream();
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        cameraStreamRef.current = stream;
+        if (previewVideoRef.current) {
+          previewVideoRef.current.srcObject = stream;
+          await previewVideoRef.current.play().catch(() => {});
+        }
+        const activeTrack = stream.getVideoTracks()[0];
+        const activeId = activeTrack?.getSettings()?.deviceId || '';
+        const devices = await listVideoInputDevices();
+        if (active) {
+          setVideoDevices(devices);
+          setSelectedDeviceId(activeId || devices[0]?.deviceId || '');
+          setCameraReady(true);
+        }
+      } catch {
+        if (active) {
+          setCameraReady(false);
+          setCameraError(
+            'Camera access is required for proctored interviews. Click "Enable Camera" to allow access in Chrome.',
+          );
+        }
+      } finally {
+        if (active) setCameraRequesting(false);
+      }
+    }
+
+    function handleDeviceChange() {
+      void listVideoInputDevices().then((devices) => {
+        if (active) setVideoDevices(devices);
+      });
+    }
+
+    void setup();
+    navigator.mediaDevices?.addEventListener?.('devicechange', handleDeviceChange);
+
+    return () => {
+      active = false;
+      navigator.mediaDevices?.removeEventListener?.('devicechange', handleDeviceChange);
+    };
+  }, [phase]);
+
+  // Ensure camera tracks & timers are always released if component unmounts
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      proctorRef.current?.stop();
+      if (cameraStreamRef.current) {
+        cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+        cameraStreamRef.current = null;
+      }
+      void exitBrowserFullscreen();
+    };
+  }, []);
+
+  async function handleBeginInterview() {
+    if (!cameraReady || !cameraStreamRef.current) return;
+    const enteredFs = await requestBrowserFullscreen();
+    setIsFullscreen(enteredFs);
+    setPhase('interview');
+  }
+
   // Simple 1-second session timer while the interview is live
   useEffect(() => {
-    if (status !== 'live') return;
+    if (phase !== 'interview' || status !== 'live') return;
     const id = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status]);
+  }, [phase, status]);
 
   // Real-time 60fps audio-reactive 28-bar equalizer (zero React re-renders per frame)
   useEffect(() => {
-    if (status !== 'live') return;
+    if (phase !== 'interview' || status !== 'live') return;
 
     let rafId = 0;
     let smoothedLevel = 0;
@@ -91,7 +256,6 @@ export default function InterviewRoom({
         targetLevel = micRef.current?.getLevel() ?? 0;
       }
 
-      // Smooth attack / gentle release so bars feel liquid, never jittery
       const rate = targetLevel > smoothedLevel ? 0.32 : 0.16;
       smoothedLevel += (targetLevel - smoothedLevel) * rate;
 
@@ -101,11 +265,9 @@ export default function InterviewRoom({
 
         let heightPx = 4;
         if (isThinking && !isMach) {
-          // Calm traveling wave while Mach prepares its response
           const wave = 0.5 + 0.5 * Math.sin(t * 4.2 - i * 0.38);
           heightPx = 6 + wave * 12 * BAR_WEIGHTS[i];
         } else {
-          // Real speech amplitude modulated by a subtle organic harmonic wave
           const ripple = 0.72 + 0.28 * Math.sin(t * 7.5 + i * 0.55);
           const idleBreath = 0.5 + 0.5 * Math.sin(t * 2.1 + i * 0.3);
           const dynamic = smoothedLevel * 44 * BAR_WEIGHTS[i] * ripple;
@@ -121,10 +283,12 @@ export default function InterviewRoom({
 
     rafId = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(rafId);
-  }, [status]);
+  }, [phase, status]);
 
-  // Main WebSocket + Audio lifecycle
+  // Main WebSocket + Audio + Proctoring Engine lifecycle (runs once candidate completes pre-check)
   useEffect(() => {
+    if (phase !== 'interview') return;
+
     let cancelled = false;
     finishedRef.current = false;
     clearUserOnNextMachRef.current = false;
@@ -144,18 +308,34 @@ export default function InterviewRoom({
     ws.binaryType = 'arraybuffer';
     wsRef.current = ws;
 
-    function handleTabSwitch() {
-      if (document.hidden && ws.readyState === WebSocket.OPEN) {
-        ws.send(
-          JSON.stringify({
-            type: 'integrity_event',
-            event: 'tab_hidden',
-            detail: 'Candidate switched browser tab',
-          }),
-        );
-      }
-    }
-    document.addEventListener('visibilitychange', handleTabSwitch);
+    const proctor = new ProctorEngine({
+      onEvent: (ev) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'integrity_event', ...ev }));
+        }
+        if (ev.event === 'multiple_faces') {
+          showTransientNotice('Multiple faces detected — please ensure you are alone on camera.');
+        } else if (ev.event === 'face_absent') {
+          showTransientNotice('Please stay centered in your camera frame.');
+        } else if (ev.event === 'camera_covered') {
+          showTransientNotice('Your camera appears covered or dark.');
+        } else if (ev.event === 'tab_hidden') {
+          showTransientNotice('Tab switch recorded for recruiter review.');
+        }
+      },
+      onSnapshot: (snap) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'proctor_snapshot', ...snap }));
+        }
+      },
+      onFaceStatusChange: (nextStatus) => {
+        if (!cancelled) setFaceStatus(nextStatus);
+      },
+      onFullscreenChange: (fs) => {
+        if (!cancelled) setIsFullscreen(fs);
+      },
+    });
+    proctorRef.current = proctor;
 
     ws.onmessage = async (event) => {
       if (cancelled) return;
@@ -177,6 +357,9 @@ export default function InterviewRoom({
         setStatus('live');
         setMachThinking(true);
         setMachText('Listening for Mach to begin...');
+
+        // Start MediaPipe + Browser Proctoring engine on the live PiP video element
+        void proctor.start(cameraStreamRef.current, liveVideoRef.current);
 
         // Trigger the expanding center-circle ease-in-out reveal into the live Mach room
         setRevealStage('expanding');
@@ -235,7 +418,6 @@ export default function InterviewRoom({
           setMachText(msg.text);
         } else {
           setUserText(msg.text);
-          // Candidate finished speaking -> show calm Thinking state until Mach begins replying
           clearUserOnNextMachRef.current = true;
           setMachThinking(true);
         }
@@ -245,6 +427,9 @@ export default function InterviewRoom({
       if (msg.type === 'interview_ended') {
         if (finishedRef.current) return;
         finishedRef.current = true;
+        proctor.stop();
+        cameraStreamRef.current = null;
+        await exitBrowserFullscreen();
         await mic.stop();
         await player.close();
 
@@ -272,18 +457,23 @@ export default function InterviewRoom({
 
     return () => {
       cancelled = true;
-      document.removeEventListener('visibilitychange', handleTabSwitch);
+      proctor.stop();
+      cameraStreamRef.current = null;
+      void exitBrowserFullscreen();
       void mic.stop();
       void player.close();
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         ws.close();
       }
     };
-  }, [interviewId]);
+  }, [interviewId, phase]);
 
   function handleEndCall() {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    proctorRef.current?.stop();
+    cameraStreamRef.current = null;
+    void exitBrowserFullscreen();
     void micRef.current?.stop();
     void playerRef.current?.close();
 
@@ -297,6 +487,132 @@ export default function InterviewRoom({
       scorecard: null,
       transcript: transcriptRef.current,
     });
+  }
+
+  // === Pre-Interview Camera & Proctoring Verification Screen ===
+  if (phase === 'precheck') {
+    return (
+      <div className="room">
+        <div className="room-bg-image" aria-hidden="true" />
+
+        <header className="topbar topbar-dark">
+          <div className="topbar-left">
+            <div className="brand brand-light">
+              Mach<span className="brand-dot">.</span>
+            </div>
+            <div className="topbar-divider" />
+            <span className="topbar-role">Device &amp; Proctoring Check</span>
+          </div>
+        </header>
+
+        <main className="precheck-stage">
+          <div className="precheck-card enter-up">
+            <div className="precheck-grid">
+              {/* Live Candidate Camera Preview + Device Selector */}
+              <div className="precheck-media-col">
+                <div className="precheck-video-wrap">
+                  <video
+                    ref={previewVideoRef}
+                    className="precheck-video"
+                    autoPlay
+                    playsInline
+                    muted
+                  />
+                  <div className={`precheck-cam-badge ${cameraReady ? 'ok' : 'warn'}`}>
+                    <span className="cam-dot" />
+                    <span>
+                      {cameraRequesting
+                        ? 'Starting camera...'
+                        : cameraReady
+                          ? 'Camera active'
+                          : 'Camera required'}
+                    </span>
+                  </div>
+                </div>
+
+                {videoDevices.length > 0 && (
+                  <div className="precheck-camera-row">
+                    <label htmlFor="mach-camera-select" className="precheck-camera-label">
+                      Camera
+                    </label>
+                    <select
+                      id="mach-camera-select"
+                      className="precheck-camera-select"
+                      value={selectedDeviceId}
+                      disabled={cameraRequesting}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedDeviceId(nextId);
+                        void initPrecheckCamera(nextId);
+                      }}
+                    >
+                      {videoDevices.map((dev, idx) => (
+                        <option key={dev.deviceId || idx} value={dev.deviceId}>
+                          {dev.label || `Camera ${idx + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Verification Checklist & Start CTA */}
+              <div className="precheck-info">
+                <p className="precheck-eyebrow">Proctored Session</p>
+                <h1 className="precheck-title">
+                  Ready when you are{candidateName ? `, ${candidateName.split(/\s+/)[0]}` : ''}.
+                </h1>
+                <p className="precheck-sub">
+                  Center your face in the frame before joining. Your camera stays on during the
+                  interview so the hiring team can verify session integrity.
+                </p>
+
+                <ul className="precheck-rules">
+                  <li>
+                    <span className={cameraReady ? 'check-dot ok' : 'check-dot'} />
+                    <span>Stay visible on camera in a well-lit, quiet room</span>
+                  </li>
+                  <li>
+                    <span className="check-dot ok" />
+                    <span>Fullscreen mode keeps the session distraction-free</span>
+                  </li>
+                  <li>
+                    <span className="check-dot ok" />
+                    <span>Tab switches, multiple faces, and snapshots are shared for human review</span>
+                  </li>
+                </ul>
+
+                {cameraError && <p className="precheck-error">{cameraError}</p>}
+
+                <div className="precheck-actions">
+                  {cameraReady ? (
+                    <button
+                      type="button"
+                      className="btn-primary precheck-start-btn"
+                      onClick={() => void handleBeginInterview()}
+                    >
+                      <span>Enter Fullscreen &amp; Start</span>
+                      <span className="arrow-nudge" aria-hidden="true">
+                        →
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary precheck-start-btn"
+                      disabled={cameraRequesting}
+                      onClick={() => void initPrecheckCamera(selectedDeviceId || undefined)}
+                    >
+                      <span>{cameraRequesting ? 'Requesting Camera...' : 'Enable Camera'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   // Decide the acoustic bar state & status text
@@ -318,6 +634,7 @@ export default function InterviewRoom({
 
   const remainingSec = Math.max(0, durationSec - elapsedSec);
   const isLowTime = status === 'live' && remainingSec <= 60;
+  const faceBadge = getFaceBadge(faceStatus);
 
   return (
     <div className="room">
@@ -335,6 +652,13 @@ export default function InterviewRoom({
         </div>
 
         <div className="topbar-right">
+          {status === 'live' && (
+            <span className={`proctor-pill ${faceBadge.tone}`}>
+              <span className="cam-dot" />
+              <span>{faceBadge.label}</span>
+            </span>
+          )}
+
           <span className={isLowTime ? 'room-timer low' : 'room-timer'}>
             {formatTimer(remainingSec)}
           </span>
@@ -344,6 +668,22 @@ export default function InterviewRoom({
           </button>
         </div>
       </header>
+
+      {/* Non-intrusive Fullscreen / Proctor Warning Banner */}
+      {status === 'live' && (!isFullscreen || proctorNotice) && (
+        <div className="proctor-banner" role="status">
+          <span>{proctorNotice || 'Fullscreen mode was exited.'}</span>
+          {!isFullscreen && (
+            <button
+              type="button"
+              className="proctor-banner-btn"
+              onClick={() => void requestBrowserFullscreen()}
+            >
+              Return to Fullscreen
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Full-viewport dimmed loader + expanding center-circle iris transition */}
       {revealStage !== 'done' && status !== 'error' && (
@@ -388,6 +728,15 @@ export default function InterviewRoom({
           </div>
         )}
       </main>
+
+      {/* Floating Candidate Camera PiP (Bottom-Right) */}
+      <div className={`camera-pip ${faceBadge.tone}`} aria-label="Candidate camera preview">
+        <video ref={liveVideoRef} className="camera-pip-video" autoPlay playsInline muted />
+        <div className="camera-pip-footer">
+          <span className={`cam-dot ${faceBadge.tone}`} />
+          <span className="camera-pip-label">{faceBadge.label}</span>
+        </div>
+      </div>
     </div>
   );
 }

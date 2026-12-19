@@ -156,7 +156,7 @@ export default function ApplyRoleScreen({ roleToken }: ApplyRoleScreenProps) {
                 id="apply-name"
                 type="text"
                 required
-                placeholder="e.g. Aman Jha"
+                placeholder="Your Name"
                 value={candidateName}
                 onChange={(e) => setCandidateName(e.target.value)}
               />
