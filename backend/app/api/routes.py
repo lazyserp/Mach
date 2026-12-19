@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, HTTPException, WebSocket,Depends, File, UploadFile
+from fastapi import APIRouter, HTTPException, Response, WebSocket, Depends, File, UploadFile
 
 from app.core.config import settings
 from app.db import database as db
@@ -13,6 +13,8 @@ from app.schemas.interview import (
 )
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
+from app.services.proctor import build_proctor_report
+from app.services.storage import is_r2_configured, load_proctor_snapshot_image
 from app.api.auth import get_current_user
 from app.services.resume_parser import extract_resume_text
 
@@ -24,6 +26,7 @@ def health():
     return {
         "status": "ok",
         "database": "d1" if db._is_d1_configured() else "sqlite",
+        "storage": "r2" if is_r2_configured() else "local",
         "live_model": settings.gemini_live_model,
         "decision_model": settings.gemini_decision_model,
     }
@@ -143,7 +146,44 @@ def get_interview_for_recruiter(interview_id: str, user: dict = Depends(get_curr
     if record["created_by_user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
 
+    # Ensure recruiter always gets a 4-pillar Proctor Report even for older/partial sessions
+    if not (isinstance(record.get("scorecard"), dict) and record["scorecard"].get("proctor_report")):
+        record["proctor_report"] = build_proctor_report(
+            integrity_events=record.get("integrity_events"),
+            proctor_snapshots=record.get("proctor_snapshots"),
+            transcript=record.get("transcript"),
+        )
+    else:
+        record["proctor_report"] = record["scorecard"]["proctor_report"]
+
     return record
+
+
+@router.get("/api/recruiter/interviews/{interview_id}/snapshots/{filename}")
+async def get_proctor_snapshot_image(
+    interview_id: str,
+    filename: str,
+    user: dict = Depends(get_current_user),
+):
+    if user["role"] != "recruiter":
+        raise HTTPException(status_code=403, detail="Recruiter access required")
+
+    record = db.get_interview(interview_id=interview_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Interview Not Found")
+
+    if record["created_by_user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    image_bytes = await asyncio.to_thread(load_proctor_snapshot_image, interview_id, filename)
+    if image_bytes is None:
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+
+    return Response(
+        content=image_bytes,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 @router.patch("/api/recruiter/interviews/{interview_id}/review-status")

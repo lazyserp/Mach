@@ -116,6 +116,7 @@ def init_db() -> None:
                 transcript_json TEXT NOT NULL DEFAULT '[]',
                 answer_notes_json TEXT NOT NULL DEFAULT '[]',
                 integrity_events_json TEXT NOT NULL DEFAULT '[]',
+                proctor_snapshots_json TEXT NOT NULL DEFAULT '[]',
                 scorecard_json TEXT,
                 duration_minutes INTEGER NOT NULL DEFAULT 10,
                 interview_type TEXT NOT NULL DEFAULT 'general',
@@ -168,6 +169,7 @@ def init_db() -> None:
             ("role_id", "TEXT"),
             ("candidate_email", "TEXT NOT NULL DEFAULT ''"),
             ("review_status", "TEXT NOT NULL DEFAULT 'needs_review'"),
+            ("proctor_snapshots_json", "TEXT NOT NULL DEFAULT '[]'"),
         ]
         for col_name, col_def in migrations:
             if col_name not in cols:
@@ -315,6 +317,11 @@ def get_interview(interview_id: str) -> dict | None:
         "transcript": json.loads(row["transcript_json"]),
         "answer_notes": json.loads(row["answer_notes_json"]),
         "integrity_events": json.loads(row["integrity_events_json"]),
+        "proctor_snapshots": (
+            json.loads(row["proctor_snapshots_json"])
+            if "proctor_snapshots_json" in row.keys() and row["proctor_snapshots_json"]
+            else []
+        ),
         "scorecard": json.loads(row["scorecard_json"]) if row["scorecard_json"] else None,
         "created_by_user_id": row["created_by_user_id"],
         "duration_minutes": row["duration_minutes"] if "duration_minutes" in row.keys() else 10,
@@ -335,28 +342,52 @@ def save_interview_results(
     answer_notes: list[dict],
     integrity_events: list[dict] | None = None,
     scorecard: dict | None = None,
+    proctor_snapshots: list[dict] | None = None,
 ) -> None:
     conn = _get_connection()
     try:
-        conn.execute(
-            """
-            UPDATE interviews
-            SET status = ?,
-                transcript_json = ?,
-                answer_notes_json = ?,
-                integrity_events_json = ?,
-                scorecard_json = ?
-            WHERE id = ?
-            """,
-            (
-                status,
-                json.dumps(transcript),
-                json.dumps(answer_notes),
-                json.dumps(integrity_events or []),
-                json.dumps(scorecard) if scorecard is not None else None,
-                interview_id,
-            ),
-        )
+        if proctor_snapshots is not None:
+            conn.execute(
+                """
+                UPDATE interviews
+                SET status = ?,
+                    transcript_json = ?,
+                    answer_notes_json = ?,
+                    integrity_events_json = ?,
+                    proctor_snapshots_json = ?,
+                    scorecard_json = ?
+                WHERE id = ?
+                """,
+                (
+                    status,
+                    json.dumps(transcript),
+                    json.dumps(answer_notes),
+                    json.dumps(integrity_events or []),
+                    json.dumps(proctor_snapshots),
+                    json.dumps(scorecard) if scorecard is not None else None,
+                    interview_id,
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE interviews
+                SET status = ?,
+                    transcript_json = ?,
+                    answer_notes_json = ?,
+                    integrity_events_json = ?,
+                    scorecard_json = ?
+                WHERE id = ?
+                """,
+                (
+                    status,
+                    json.dumps(transcript),
+                    json.dumps(answer_notes),
+                    json.dumps(integrity_events or []),
+                    json.dumps(scorecard) if scorecard is not None else None,
+                    interview_id,
+                ),
+            )
         conn.commit()
     except Exception:
         conn.rollback()

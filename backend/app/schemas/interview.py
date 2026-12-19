@@ -49,6 +49,8 @@ class EvidenceReport(BaseModel):
     gaps: list[EvidencePoint]
     consistency_checks: list[ConsistencyFinding]
     suggested_followups: list[str]
+    scripted_answer_likelihood: float = Field(default=0.0, ge=0.0, le=1.0)
+    scripted_answer_reason: str = ""
 
 
 class CreateInterviewRequest(BaseModel):

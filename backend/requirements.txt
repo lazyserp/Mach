@@ -11,3 +11,4 @@ pypdf
 python-docx
 pytest
 httpx
+boto3

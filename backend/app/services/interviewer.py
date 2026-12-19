@@ -3,6 +3,7 @@ from typing import Any
 
 from app.modes import get_mode
 from app.schemas.interview import InterviewPlan, InterviewQuestion
+from app.services.storage import delete_proctor_snapshot_image, save_proctor_snapshot_image
 
 DIFFICULTY_PROBING: dict[str, str] = {
     "foundational": (
@@ -56,6 +57,9 @@ class InterviewSession:
         self.answer_notes: list[dict[str, str]] = []
         self.transcript: list[dict[str, str]] = []
         self.integrity_events: list[dict[str, Any]] = []
+        self.proctor_snapshots: list[dict[str, Any]] = []
+        self._last_mach_turn_at: datetime | None = None
+        self._started_at: datetime = datetime.now(timezone.utc)
         self.closing_note: str | None = None
         self.is_finished = False
 
@@ -163,20 +167,94 @@ HUMAN CONVERSATIONAL FLOW (CRITICAL):
 
     def record_turn(self, speaker: str, text: str) -> None:
         cleaned = text.strip()
-        if cleaned:
-            self.transcript.append(
-                {
-                    "speaker": speaker,
-                    "text": cleaned,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                }
-            )
+        if not cleaned:
+            return
+        now = datetime.now(timezone.utc)
+        self.transcript.append(
+            {
+                "speaker": speaker,
+                "text": cleaned,
+                "timestamp": now.isoformat(),
+            }
+        )
+        if speaker == "mach":
+            self._last_mach_turn_at = now
+        elif speaker == "candidate" and self._last_mach_turn_at is not None:
+            latency_sec = (now - self._last_mach_turn_at).total_seconds()
+            word_count = len(cleaned.split())
+            # Classic AI-copilot tell: long silence (>9s) followed by a dense, long spoken block (>35 words)
+            if latency_sec >= 9.0 and word_count >= 35:
+                elapsed = max(0, int((now - self._started_at).total_seconds()))
+                self.record_integrity_event(
+                    event_type="response_latency_anomaly",
+                    detail=f"Delayed response ({latency_sec:.1f}s pause before {word_count}-word answer)",
+                    severity="low",
+                    category="answer_authenticity",
+                    elapsed_sec=elapsed,
+                )
+            self._last_mach_turn_at = None
 
-    def record_integrity_event(self, event_type: str, detail: str = "") -> None:
+    def record_integrity_event(
+        self,
+        event_type: str,
+        detail: str = "",
+        severity: str = "medium",
+        category: str = "environment",
+        elapsed_sec: int | None = None,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        if elapsed_sec is None:
+            elapsed_sec = max(0, int((now - self._started_at).total_seconds()))
         self.integrity_events.append(
             {
                 "event": event_type,
                 "detail": detail,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "severity": severity,
+                "category": category,
+                "elapsed_sec": elapsed_sec,
+                "timestamp": now.isoformat(),
             }
         )
+
+    def record_proctor_snapshot(
+        self,
+        image_data_url: str,
+        reason: str = "periodic",
+        elapsed_sec: int | None = None,
+        flagged: bool = False,
+    ) -> None:
+        max_snapshots = 16
+        evict_index: int | None = None
+        if len(self.proctor_snapshots) >= max_snapshots:
+            if not flagged:
+                return
+            for idx, existing in enumerate(self.proctor_snapshots):
+                if not existing.get("flagged"):
+                    evict_index = idx
+                    break
+            if evict_index is None:
+                return
+
+        filename = save_proctor_snapshot_image(self.interview_id, image_data_url)
+        if not filename:
+            return
+
+        now = datetime.now(timezone.utc)
+        if elapsed_sec is None:
+            elapsed_sec = max(0, int((now - self._started_at).total_seconds()))
+
+        entry = {
+            "filename": filename,
+            "url": f"/api/recruiter/interviews/{self.interview_id}/snapshots/{filename}",
+            "reason": reason[:120],
+            "elapsed_sec": elapsed_sec,
+            "flagged": bool(flagged),
+            "timestamp": now.isoformat(),
+        }
+
+        if evict_index is not None:
+            evicted = self.proctor_snapshots.pop(evict_index)
+            if evicted.get("filename"):
+                delete_proctor_snapshot_image(self.interview_id, str(evicted["filename"]))
+
+        self.proctor_snapshots.append(entry)

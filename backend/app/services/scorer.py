@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.modes import get_mode
 from app.schemas.interview import EvidenceReport, InterviewPlan
 from app.services.llm import generate_json
+from app.services.proctor import build_proctor_report
 
 logger = logging.getLogger("mach.scorer")
 
@@ -55,6 +56,8 @@ INSTRUCTIONS:
 3. gaps: 2-3 specific gaps or risks, each backed by a short verbatim quote or concrete observation from the transcript.
 4. consistency_checks: 2-3 key resume claims cross-checked against what the candidate actually demonstrated in the interview (`verified`, `partial`, or `unverified`).
 5. suggested_followups: 3 sharp, specific Round-2 follow-up questions a human interviewer (or the candidate in prep) should dig into next.
+6. scripted_answer_likelihood: float 0.0 to 1.0 estimating whether the candidate sounded like they were reading verbatim AI-generated/scripted text (overly formal listicles, unnatural transitions, zero self-corrections). Be conservative: normal articulate candidates should score <= 0.25.
+7. scripted_answer_reason: 1 short factual sentence explaining scripted_answer_likelihood (or empty string if <= 0.25).
 
 Be fair, specific, and grounded strictly in the transcript and resume—never invent quotes.
 """.strip()
@@ -76,6 +79,7 @@ def score_interview(
     difficulty: str = "standard",
     additional_notes: str = "",
     resume_text: str = "",
+    proctor_snapshots: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if not settings.gemini_api_key:
         raise ValueError("GEMINI_API_KEY is not set in .env")
@@ -178,6 +182,19 @@ def score_interview(
         additional_notes=cleaned_notes,
     )
 
+    # Stage 3: 4-pillar Mach Proctor integrity report
+    proctor_report = build_proctor_report(
+        integrity_events=integrity_events,
+        proctor_snapshots=proctor_snapshots,
+        transcript=transcript,
+        scripted_answer_likelihood=(
+            evidence.get("scripted_answer_likelihood") if isinstance(evidence, dict) else None
+        ),
+        scripted_answer_reason=(
+            str(evidence.get("scripted_answer_reason") or "") if isinstance(evidence, dict) else ""
+        ),
+    )
+
     return {
         "model": settings.gemini_decision_model,
         "overall_score_10": avg_score_10,
@@ -189,4 +206,5 @@ def score_interview(
         "integrity_flag_count": len(integrity_events or []),
         "output_tokens_billed": getattr(result.usage, "total_output_tokens", 0),
         "evidence": evidence,
+        "proctor_report": proctor_report,
     }

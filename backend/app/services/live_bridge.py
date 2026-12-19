@@ -28,6 +28,7 @@ async def _run_background_scoring(
     difficulty: str,
     additional_notes: str,
     resume_text: str,
+    proctor_snapshots: list[dict] | None = None,
 ) -> None:
     """Score the completed interview asynchronously in the background and persist to SQLite."""
     try:
@@ -42,6 +43,7 @@ async def _run_background_scoring(
                 difficulty,
                 additional_notes,
                 resume_text,
+                proctor_snapshots,
             ),
             timeout=90.0,
         )
@@ -52,6 +54,7 @@ async def _run_background_scoring(
             answer_notes=answer_notes,
             integrity_events=integrity_events,
             scorecard=scorecard,
+            proctor_snapshots=proctor_snapshots,
         )
         logger.info("Background scoring completed for %s", interview_id)
     except asyncio.TimeoutError:
@@ -263,6 +266,25 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         interview.record_integrity_event(
                             event.get("event", "unknown"),
                             event.get("detail", ""),
+                            severity=str(event.get("severity") or "medium"),
+                            category=str(event.get("category") or "environment"),
+                            elapsed_sec=(
+                                int(event["elapsed_sec"])
+                                if isinstance(event.get("elapsed_sec"), (int, float))
+                                else None
+                            ),
+                        )
+                    elif event.get("type") == "proctor_snapshot":
+                        await asyncio.to_thread(
+                            interview.record_proctor_snapshot,
+                            str(event.get("image_data_url") or ""),
+                            str(event.get("reason") or "periodic"),
+                            (
+                                int(event["elapsed_sec"])
+                                if isinstance(event.get("elapsed_sec"), (int, float))
+                                else None
+                            ),
+                            bool(event.get("flagged", False)),
                         )
         except WebSocketDisconnect:
             stop_event.set()
@@ -525,6 +547,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             answer_notes=interview.answer_notes,
             integrity_events=interview.integrity_events,
             scorecard=None,
+            proctor_snapshots=interview.proctor_snapshots,
         )
 
         # Fire-and-forget scoring in the background (updates scorecard_json in SQLite when ready)
@@ -540,6 +563,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     difficulty=difficulty,
                     additional_notes=additional_notes,
                     resume_text=record.get("resume_text", ""),
+                    proctor_snapshots=list(interview.proctor_snapshots),
                 )
             )
             _background_scoring_tasks.add(scoring_task)

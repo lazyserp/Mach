@@ -53,6 +53,13 @@ class Settings:
         default_factory=lambda: os.getenv("CLOUDFLARE_D1_DATABASE_ID", "")
     )
     cloudflare_api_token: str = field(default_factory=lambda: os.getenv("CLOUDFLARE_API_TOKEN", ""))
+    cloudflare_r2_bucket: str = field(default_factory=lambda: os.getenv("CLOUDFLARE_R2_BUCKET", ""))
+    cloudflare_r2_access_key_id: str = field(
+        default_factory=lambda: os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID", "")
+    )
+    cloudflare_r2_secret_access_key: str = field(
+        default_factory=lambda: os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY", "")
+    )
     jwt_secret: str = field(
         default_factory=lambda: os.getenv("JWT_SECRET", "dev-insecure-secret-change-me")
     )
