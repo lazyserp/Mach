@@ -3639,11 +3639,16 @@ button:hover:not(:disabled) .arrow-nudge {
   font-size: 0.84rem;
   font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .cand-skill-score {
   font-size: 0.8rem;
   color: var(--muted);
+  flex-shrink: 0;
 }
 
 .cand-skill-track {

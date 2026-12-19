@@ -60,7 +60,7 @@ PLAN REQUIREMENTS:
   - Keep every question SHORT (1–2 short sentences max) and ask ONLY ONE clear thing per question. Never combine two or three questions into one prompt.
   - Avoid dense corporate jargon, academic phrasing, or intimidating buzzwords. Err on the approachable, easier side so the candidate immediately understands what you're asking on the first listen.
 - Personalize questions lightly to the candidate's resume and role without making them overly complex.
-- Include 4 to 5 clear rubric criteria to evaluate the candidate fairly.{notes_section}
+- Include 4 to 5 short, crisp `rubric_criteria` skill labels (2 to 5 words max each, e.g. "Core Python concepts", "Explaining your reasoning", "Debugging & edge cases", "API design clarity"). Do NOT write long sentences or colon explanations.{notes_section}
 
 JOB DESCRIPTION:
 {job_description}

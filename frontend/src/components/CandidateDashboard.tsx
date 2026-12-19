@@ -115,6 +115,28 @@ function extractTopicLabel(title: string): string {
   return words || 'General';
 }
 
+function shortenSkillLabel(raw: string): string {
+  // If formatted as "Short Title: Long explanation...", keep only the short title
+  let text = raw.includes(':') ? raw.split(':')[0] : raw;
+  // Strip parenthetical lists and trailing clauses
+  text = text
+    .replace(/\([^)]*\)/g, '')
+    .replace(/^(accuracy on|ability to explain|ability to|demonstrates ability to|depth of|understanding of)\s+/i, '')
+    .replace(/\s+(and their|clearly without|without)\b.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!text) text = raw.trim();
+  text = text.charAt(0).toUpperCase() + text.slice(1);
+
+  // Keep it a crisp one-liner (max ~40 chars on word boundary)
+  if (text.length > 40) {
+    const cut = text.slice(0, 40).replace(/\s+\S*$/, '').trim();
+    text = cut || text.slice(0, 40).trim();
+  }
+  return text.replace(/[.,;:\-–]+$/, '');
+}
+
 export default function CandidateDashboard({
   user,
   onStartPractice,
@@ -192,8 +214,9 @@ export default function CandidateDashboard({
   }
 
   const focusHint =
-    insights?.areas_to_improve?.[0]?.criterion ||
-    (interviews[0]?.role_title ? interviews[0].role_title : null);
+    (insights?.areas_to_improve?.[0]?.criterion
+      ? shortenSkillLabel(insights.areas_to_improve[0].criterion)
+      : null) || (interviews[0]?.role_title ? interviews[0].role_title : null);
 
   return (
     <div className="page-shell">
@@ -436,10 +459,13 @@ export default function CandidateDashboard({
                     <div className="cand-skills-list">
                       {insights.areas_to_improve.map((skill) => {
                         const pct = Math.max(4, Math.min(100, (skill.avg_score_10 / 10) * 100));
+                        const shortLabel = shortenSkillLabel(skill.criterion);
                         return (
                           <div key={skill.criterion} className="cand-skill-item">
                             <div className="cand-skill-top">
-                              <span className="cand-skill-name">{skill.criterion}</span>
+                              <span className="cand-skill-name" title={skill.criterion}>
+                                {shortLabel}
+                              </span>
                               <span className="cand-skill-score mono">
                                 {skill.avg_score_10.toFixed(1)}
                               </span>
@@ -458,8 +484,16 @@ export default function CandidateDashboard({
                   <span className="cand-recommend-eyebrow">Recommended next</span>
                   {insights?.recommended_next ? (
                     <>
-                      <h3 className="cand-recommend-title">{insights.recommended_next.title}</h3>
-                      <p className="cand-recommend-sub">{insights.recommended_next.subtitle}</p>
+                      <h3 className="cand-recommend-title">
+                        {insights.areas_to_improve[0]
+                          ? `Focus: ${shortenSkillLabel(insights.areas_to_improve[0].criterion)}`
+                          : insights.recommended_next.title}
+                      </h3>
+                      <p className="cand-recommend-sub">
+                        {insights.areas_to_improve[0]
+                          ? `A focused 10-minute round on ${shortenSkillLabel(insights.areas_to_improve[0].criterion).toLowerCase()}, based on your lowest-rated skill.`
+                          : insights.recommended_next.subtitle}
+                      </p>
                       <button
                         type="button"
                         className="btn-plum cand-recommend-btn"
