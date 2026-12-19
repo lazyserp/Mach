@@ -65,16 +65,18 @@ def build_live_config(
     interview: InterviewSession,
     resumption_handle: str | None = None,
     voice_name: str | None = None,
+    language_code: str | None = None,
 ) -> types.LiveConnectConfig:
     """Build the Gemini Live WebSocket handshake config with VAD, compression & resumption."""
     chosen_voice = (voice_name or settings.default_voice_name or "Kore").strip()
+    chosen_lang = (language_code or settings.default_language_code or "en-IN").strip()
     speech_kwargs: dict = {
         "voice_config": types.VoiceConfig(
             prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=chosen_voice)
         )
     }
-    if "gemini-4-live" in settings.gemini_live_model and settings.default_language_code:
-        speech_kwargs["language_code"] = settings.default_language_code
+    if "gemini-4-live" in settings.gemini_live_model and chosen_lang:
+        speech_kwargs["language_code"] = chosen_lang
 
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],
@@ -134,6 +136,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     interview_type = str(record.get("interview_type") or "general")
     difficulty = str(record.get("difficulty") or "standard")
     voice_name = str(record.get("voice_name") or settings.default_voice_name)
+    language_code = str(record.get("language_code") or settings.default_language_code)
     additional_notes = str(record.get("additional_notes") or "")
 
     interview = InterviewSession(
@@ -143,6 +146,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         interview_type=interview_type,
         difficulty=difficulty,
         additional_notes=additional_notes,
+        language_code=language_code,
     )
 
     db.save_interview_results(
@@ -384,6 +388,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                 interview,
                 resumption_handle=resumption_handle,
                 voice_name=voice_name,
+                language_code=language_code,
             )
             reconnect_event = asyncio.Event()
 

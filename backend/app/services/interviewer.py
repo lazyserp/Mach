@@ -11,6 +11,18 @@ DIFFICULTY_PROBING: dict[str, str] = {
 }
 
 
+LANGUAGE_LABELS: dict[str, str] = {
+    "en-IN": "English (India)",
+    "en-US": "English (US)",
+    "en-GB": "English (UK)",
+    "hi-IN": "Hindi",
+    "es-ES": "Spanish",
+    "fr-FR": "French",
+    "de-DE": "German",
+    "ja-JP": "Japanese",
+}
+
+
 class InterviewSession:
     """Per-interview state machine shared between the WebSocket bridge and Gemini Live tools."""
 
@@ -22,6 +34,7 @@ class InterviewSession:
         interview_type: str = "general",
         difficulty: str = "standard",
         additional_notes: str = "",
+        language_code: str = "en-IN",
     ):
         self.interview_id = interview_id
         self.plan = plan
@@ -29,6 +42,7 @@ class InterviewSession:
         self.interview_type = interview_type
         self.difficulty = difficulty
         self.additional_notes = additional_notes.strip()
+        self.language_code = language_code or "en-IN"
         self.current_q_index = 0
         self.answer_notes: list[dict[str, str]] = []
         self.transcript: list[dict[str, str]] = []
@@ -57,6 +71,7 @@ class InterviewSession:
 
         mode_cfg = get_mode(self.interview_type)
         probing_note = DIFFICULTY_PROBING.get(self.difficulty, DIFFICULTY_PROBING["standard"])
+        language_label = LANGUAGE_LABELS.get(self.language_code, self.language_code)
         custom_notes_block = ""
         if self.additional_notes:
             custom_notes_block = (
@@ -83,7 +98,7 @@ INTERVIEW STRUCTURE & PACING:
 
 HUMAN CONVERSATIONAL FLOW (CRITICAL):
 - Adapt your tone and vocabulary naturally to the `{self.plan.role_title}` domain—sound like a respected peer/hiring lead, never a scripted bot.
-- Speak strictly in natural, spoken English. Keep each turn crisp (1–3 short sentences). Never read lists, markdown, or section headers aloud, and NEVER announce "Question 2" or "Now for the next section".
+- Speak naturally in {language_label}. Keep each turn crisp (1–3 short sentences). Never read lists, markdown, or section headers aloud, and NEVER announce "Question 2" or "Now for the next section".
 - Bridge organically between topics: pick up a concrete detail from what the candidate just said before steering into the next question.
 - Use understated, realistic reactions ("Got it", "Makes sense", "Right, that tracks", "Interesting")—never cheesy AI praise like "That's a fantastic answer!" or "Great point!".
 - When an answer is surface-level, sound genuinely curious rather than adversarial ("Walk me through how that actually played out when...").

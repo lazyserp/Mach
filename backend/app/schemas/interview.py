@@ -26,4 +26,5 @@ class CreateInterviewRequest(BaseModel):
     interview_type: Literal["general", "technical"] = "general"
     difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
     voice_name: str = "Kore"
+    language_code: str = "en-IN"
     additional_notes: str = Field(default="", max_length=1500)

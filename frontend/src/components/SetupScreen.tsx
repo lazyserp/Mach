@@ -33,6 +33,17 @@ const VOICE_OPTIONS = [
   { value: 'Aoede', name: 'Aoede', tone: 'Bright & clear', previewUrl: '/voices/aoede.wav' },
 ];
 
+const LANGUAGE_OPTIONS = [
+  { value: 'en-IN', label: 'English (India)' },
+  { value: 'en-US', label: 'English (US)' },
+  { value: 'en-GB', label: 'English (UK)' },
+  { value: 'hi-IN', label: 'Hindi (हिन्दी)' },
+  { value: 'es-ES', label: 'Spanish (Español)' },
+  { value: 'fr-FR', label: 'French (Français)' },
+  { value: 'de-DE', label: 'German (Deutsch)' },
+  { value: 'ja-JP', label: 'Japanese (日本語)' },
+];
+
 interface SetupScreenProps {
   role: UserRole;
   defaultName?: string;
@@ -52,6 +63,7 @@ export default function SetupScreen({
   const [interviewType, setInterviewType] = useState<InterviewType>('general');
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('standard');
   const [voiceName, setVoiceName] = useState('Kore');
+  const [languageCode, setLanguageCode] = useState('en-IN');
   const [playingVoice, setPlayingVoice] = useState<string | null>(null);
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
@@ -120,6 +132,7 @@ export default function SetupScreen({
         interview_type: interviewType,
         difficulty,
         voice_name: voiceName,
+        language_code: languageCode,
         additional_notes: additionalNotes.trim(),
       });
 
@@ -211,16 +224,33 @@ export default function SetupScreen({
           </div>
         </div>
 
-        <div className="field">
-          <label>Difficulty</label>
-          <SegmentedControl
-            options={DIFFICULTY_OPTIONS}
-            value={difficulty}
-            onChange={setDifficulty}
-            variant="light"
-            fullWidth
-            ariaLabel="Interview difficulty"
-          />
+        <div className="setup-row">
+          <div className="field">
+            <label>Difficulty</label>
+            <SegmentedControl
+              options={DIFFICULTY_OPTIONS}
+              value={difficulty}
+              onChange={setDifficulty}
+              variant="light"
+              fullWidth
+              ariaLabel="Interview difficulty"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="language">Interview Language</label>
+            <select
+              id="language"
+              value={languageCode}
+              onChange={(e) => setLanguageCode(e.target.value)}
+            >
+              {LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.value} value={lang.value}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="field">

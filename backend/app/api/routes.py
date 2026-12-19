@@ -33,6 +33,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
     mode = "recruiter" if user["role"] == "recruiter" else "practice"
     candidate_name = payload.candidate_name.strip() or ( user["full_name"] if mode == "practice" else "")
     voice_name = payload.voice_name.strip() or settings.default_voice_name
+    language_code = payload.language_code.strip() or settings.default_language_code
     additional_notes = payload.additional_notes.strip()
 
     plan = await asyncio.to_thread(
@@ -55,6 +56,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         interview_type=payload.interview_type,
         difficulty=payload.difficulty,
         voice_name=voice_name,
+        language_code=language_code,
         additional_notes=additional_notes,
     )
 
@@ -67,6 +69,7 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
         "interview_type": payload.interview_type,
         "difficulty": payload.difficulty,
         "voice_name": voice_name,
+        "language_code": language_code,
         "invite_path": f"/interview/{interview_id}",
         "ws_path": f"/ws/interview/{interview_id}",
     }

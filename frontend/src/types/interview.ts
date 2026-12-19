@@ -12,6 +12,7 @@ export interface CreateInterviewPayload {
   interview_type: InterviewType;
   difficulty: InterviewDifficulty;
   voice_name: string;
+  language_code: string;
   additional_notes: string;
 }
 
@@ -24,6 +25,7 @@ export interface CreateInterviewResponse {
   interview_type?: InterviewType;
   difficulty?: InterviewDifficulty;
   voice_name?: string;
+  language_code?: string;
   invite_path: string;
   ws_path: string;
 }

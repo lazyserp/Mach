@@ -37,6 +37,7 @@ def init_db() -> None:
                 interview_type TEXT NOT NULL DEFAULT 'general',
                 difficulty TEXT NOT NULL DEFAULT 'standard',
                 voice_name TEXT NOT NULL DEFAULT 'Kore',
+                language_code TEXT NOT NULL DEFAULT 'en-IN',
                 additional_notes TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
@@ -60,6 +61,7 @@ def init_db() -> None:
             ("interview_type", "TEXT NOT NULL DEFAULT 'general'"),
             ("difficulty", "TEXT NOT NULL DEFAULT 'standard'"),
             ("voice_name", "TEXT NOT NULL DEFAULT 'Kore'"),
+            ("language_code", "TEXT NOT NULL DEFAULT 'en-IN'"),
             ("additional_notes", "TEXT NOT NULL DEFAULT ''"),
         ]
         for col_name, col_def in migrations:
@@ -130,6 +132,7 @@ def create_interview(
     interview_type: str = "general",
     difficulty: str = "standard",
     voice_name: str = "Kore",
+    language_code: str = "en-IN",
     additional_notes: str = "",
 ) -> str:
     interview_id = uuid.uuid4().hex
@@ -142,8 +145,8 @@ def create_interview(
                 id, mode, candidate_name, role_title,
                 job_description, resume_text, plan_json, created_at,
                 created_by_user_id, duration_minutes, interview_type,
-                difficulty, voice_name, additional_notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                difficulty, voice_name, language_code, additional_notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 interview_id,
@@ -159,6 +162,7 @@ def create_interview(
                 interview_type,
                 difficulty,
                 voice_name,
+                language_code,
                 additional_notes,
             ),
         )
@@ -207,6 +211,7 @@ def get_interview(interview_id: str) -> dict | None:
         "interview_type": row["interview_type"] if "interview_type" in row.keys() else "general",
         "difficulty": row["difficulty"] if "difficulty" in row.keys() else "standard",
         "voice_name": row["voice_name"] if "voice_name" in row.keys() else "Kore",
+        "language_code": row["language_code"] if "language_code" in row.keys() else "en-IN",
         "additional_notes": row["additional_notes"] if "additional_notes" in row.keys() else "",
     }
 
