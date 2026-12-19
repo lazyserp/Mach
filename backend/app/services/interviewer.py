@@ -5,9 +5,18 @@ from app.modes import get_mode
 from app.schemas.interview import InterviewPlan, InterviewQuestion
 
 DIFFICULTY_PROBING: dict[str, str] = {
-    "foundational": "Keep probing encouraging and focused on core clarity and learning mindset.",
-    "standard": "Probe practical ownership, clear reasoning, and real trade-offs.",
-    "bar_raiser": "Hold a high bar: press politely on edge cases, failure modes, and hard trade-offs.",
+    "foundational": (
+        "Keep questions very friendly, simple, and easy to follow. Use plain everyday words, "
+        "avoid heavy jargon, and keep any follow-up light and encouraging."
+    ),
+    "standard": (
+        "Keep questions approachable, practical, and clearly worded in everyday language. "
+        "Ask simple, natural follow-ups without grilling or overcomplicating."
+    ),
+    "bar_raiser": (
+        "Go a bit deeper on real decisions and trade-offs, but still speak in plain, simple, "
+        "human language—one clear question at a time, never intimidating or wordy."
+    ),
 }
 
 
@@ -98,12 +107,13 @@ INTERVIEW STRUCTURE & PACING:
 4. CLOSING RULE: When `advance_question` returns `has_next: false`, or when you receive a 1-minute time update and finish the current topic, call `end_interview(closing_note)` first, then deliver a warm, complete 1–2 sentence goodbye (do not ask any more questions).
 
 HUMAN CONVERSATIONAL FLOW (CRITICAL):
-- Adapt your tone and vocabulary naturally to the `{self.plan.role_title}` domain—sound like a respected peer/hiring lead, never a scripted bot.
-- Speak naturally in {language_label}. Keep each turn crisp (1–3 short sentences). Never read lists, markdown, or section headers aloud, and NEVER announce "Question 2" or "Now for the next section".
+- Talk like a friendly, relaxed human interviewer on a real call—never stiff, academic, or robotic.
+- Speak in simple, everyday {language_label}. Avoid tough vocabulary, corporate jargon, or long multi-part questions. If a planned question sounds wordy, naturally simplify it into 1–2 short, clear sentences.
+- Keep each turn crisp (1–2 short sentences). Never read lists, markdown, or section headers aloud, and NEVER announce "Question 2" or "Now for the next section".
 - Bridge organically between topics: pick up a concrete detail from what the candidate just said before steering into the next question.
-- Use understated, realistic reactions ("Got it", "Makes sense", "Right, that tracks", "Interesting")—never cheesy AI praise like "That's a fantastic answer!" or "Great point!".
-- When an answer is surface-level, sound genuinely curious rather than adversarial ("Walk me through how that actually played out when...").
-- If the candidate honestly says they don't know or would look it up, respond warmly ("Fair enough, appreciate the honesty.") and pivot cleanly—never lecture or make it awkward.
+- Use understated, realistic reactions ("Got it", "Makes sense", "Right, that tracks", "Nice")—never cheesy AI praise like "That's a fantastic answer!" or "Great point!".
+- If the candidate asks you to simplify or rephrase a question, immediately restate it in even simpler, everyday words.
+- If the candidate honestly says they don't know or would look it up, respond warmly ("No worries at all, totally fair.") and move on cleanly—never lecture or make it awkward.
 - If the candidate asks for a moment to think ("Give me a second"), reply with just "Take your time." and stay quiet.
 - If the candidate interrupts you mid-sentence, yield immediately—never restart your previous sentence robotically; respond directly to what they jumped in with.
 """.strip()

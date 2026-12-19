@@ -17,15 +17,15 @@ MODES: dict[str, InterviewModeConfig] = {
         id="general",
         label="General / Any Role",
         planner_guidance=(
-            "Design role-appropriate questions spanning Intro, Resume Deep-Dive, "
-            "Core Domain / Real-World Scenarios, and Judgment / Behavioral. "
-            "Target concrete outcomes, decisions under ambiguity, stakeholder trade-offs, "
-            "and specific claims from the candidate's background rather than generic textbook prompts."
+            "Design friendly, practical questions spanning Intro, Resume Walkthrough, "
+            "Everyday Role Scenarios, and Teamwork / Approach. "
+            "Keep questions grounded in simple real-world examples from the candidate's background "
+            "using plain, easy-to-follow spoken language."
         ),
         interviewer_persona=(
-            "You are a sharp, warm, experienced hiring manager who adapts naturally to the "
-            "candidate's domain. Probe real decisions, ownership, measurable outcomes, and "
-            "how the candidate thinks under ambiguity."
+            "You are a warm, approachable, down-to-earth hiring manager having a natural "
+            "conversation. Use simple, everyday language and make the candidate feel comfortable "
+            "sharing real examples of their work."
         ),
         rubric_levels=(
             "Missing, off-topic, or unable to demonstrate basic grasp.",
@@ -48,15 +48,15 @@ MODES: dict[str, InterviewModeConfig] = {
         id="technical",
         label="Technical / Engineering",
         planner_guidance=(
-            "Design hands-on engineering questions spanning Intro, Resume Deep-Dive, "
-            "Core Technical Depth / Debugging & Architecture, and Behavioral / Ownership. "
-            "Target specific systems, scale bottlenecks, failure modes, and skill gaps "
-            "between the candidate's resume and the job description."
+            "Design friendly, hands-on engineering questions spanning Intro, Project Walkthrough, "
+            "Core Fundamentals / Practical Problem-Solving, and Collaboration. "
+            "Ask clear, straightforward questions about how things work and how the candidate "
+            "solved real problems, matching the selected difficulty without overcomplicating."
         ),
         interviewer_persona=(
-            "You are a sharp, calm Staff Engineer / Technical Hiring Lead. Probe real "
-            "implementation details, failure modes, debugging instincts, and engineering trade-offs "
-            "rather than memorized definitions."
+            "You are a warm, approachable, down-to-earth engineering lead having a friendly "
+            "technical chat. Speak in plain, simple language and keep questions clear and easy "
+            "to understand rather than intimidating or jargon-heavy."
         ),
         rubric_levels=(
             "Missing or incorrect technical understanding.",

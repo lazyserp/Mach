@@ -4,16 +4,21 @@ from app.services.llm import generate_json
 
 DIFFICULTY_GUIDANCE: dict[str, str] = {
     "foundational": (
-        "Difficulty: FOUNDATIONAL (Junior / Early-career). Focus on core fundamentals, "
-        "clear reasoning, and direct hands-on projects without expecting senior system-level scope."
+        "Difficulty: FOUNDATIONAL (Friendly / Beginner / Intern-friendly). "
+        "Keep questions genuinely easy, welcoming, and straightforward. Ask about basic concepts, "
+        "simple walkthroughs of projects on their resume, and everyday problem-solving. "
+        "NO trick questions, NO complex architecture/scale scenarios, and NO heavy jargon."
     ),
     "standard": (
-        "Difficulty: STANDARD (Mid-level / Solid practitioner). Probe real-world ownership, "
-        "practical trade-offs, and debugging or problem-solving depth."
+        "Difficulty: STANDARD (Approachable / Practical). "
+        "Keep questions comfortable and practical—focus on what they actually built, how they "
+        "approach normal day-to-day tasks for this role, and simple real-world examples. "
+        "Stay on the accessible, conversational side rather than grilling or tricking the candidate."
     ),
     "bar_raiser": (
-        "Difficulty: BAR-RAISER (Senior / Staff / High-bar). Probe deep edge cases, failure modes, "
-        "ambiguous trade-offs, cross-team impact, and rigorous claim verification."
+        "Difficulty: BAR-RAISER (Thoughtful / Deeper). "
+        "Ask more thoughtful questions about real decisions, trade-offs, and tricky situations they "
+        "handled, while still keeping the wording simple, clear, and conversational (never intimidating or wordy)."
     ),
 }
 
@@ -40,7 +45,7 @@ def generate_interview_plan(
         notes_section = f"\n\nADDITIONAL INTERVIEWER / RECRUITER INSTRUCTIONS:\n{cleaned_notes}\n"
 
     recruiter_prompt = f"""
-You are a sharp, experienced interviewer and hiring manager designing a structured {duration_minutes}-minute voice interview ({mode_cfg.label}).
+You are a friendly, down-to-earth human interviewer designing a natural {duration_minutes}-minute voice conversation ({mode_cfg.label}).
 
 MODE GUIDANCE:
 {mode_cfg.planner_guidance}
@@ -50,8 +55,12 @@ MODE GUIDANCE:
 PLAN REQUIREMENTS:
 - role_title: Keep it short, clean, and brief — 2 to 4 words max (e.g. "Backend Engineer", "Product Manager", "Data Analyst"). Do NOT include parenthetical tech stacks, team suffixes, or locations.
 - {question_guidance}
-- Avoid generic textbook questions. Every question should feel personalized to this candidate and role.
-- Include 4 to 5 clear rubric criteria to evaluate the candidate objectively.{notes_section}
+- HUMAN, EASY-TO-UNDERSTAND LANGUAGE (CRITICAL):
+  - Write every question in simple, everyday spoken language—the way a friendly human actually talks on a voice call.
+  - Keep every question SHORT (1–2 short sentences max) and ask ONLY ONE clear thing per question. Never combine two or three questions into one prompt.
+  - Avoid dense corporate jargon, academic phrasing, or intimidating buzzwords. Err on the approachable, easier side so the candidate immediately understands what you're asking on the first listen.
+- Personalize questions lightly to the candidate's resume and role without making them overly complex.
+- Include 4 to 5 clear rubric criteria to evaluate the candidate fairly.{notes_section}
 
 JOB DESCRIPTION:
 {job_description}
