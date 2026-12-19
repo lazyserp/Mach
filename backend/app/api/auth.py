@@ -1,4 +1,3 @@
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -13,9 +12,6 @@ class RegisterRequest(BaseModel):
     email: str
     password: str = Field(min_length=8)
     full_name: str = Field(min_length=1)
-    role: Literal["candidate","recruiter"]
-    company_name: str = ""
-    
 
 class LoginRequest(BaseModel):
     email: str
@@ -50,7 +46,7 @@ def register(payload: RegisterRequest, response: Response):
         raise HTTPException(status_code=409, detail="Email already registered")
     
     password_hash = hash_password(payload.password)
-    user = db.create_user(payload.email,password_hash,payload.full_name,payload.role,payload.company_name)
+    user = db.create_user(payload.email,password_hash,payload.full_name,"candidate","")
 
     _set_auth_cookie(response, user["id"], user["role"])
 
