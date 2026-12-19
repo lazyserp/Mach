@@ -10,11 +10,6 @@ import type {
 import InterviewLoader from './InterviewLoader';
 import SegmentedControl from './SegmentedControl';
 
-
-const [uploadingResume, setUploadingResume] = useState(false);
-const [uploadedFileName, setUploadedFileName] = useState('');
-const [isDragging, setIsDragging] = useState(false);
-
 const DURATION_OPTIONS = [
   { value: '10' as const, label: '10 mins' },
   { value: '30' as const, label: '30 mins' },
@@ -76,6 +71,9 @@ export default function SetupScreen({
   const [playingVoice, setPlayingVoice] = useState<string | null>(null);
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
