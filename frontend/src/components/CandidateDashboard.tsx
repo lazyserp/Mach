@@ -332,10 +332,11 @@ export default function CandidateDashboard({
                 </span>
               </div>
 
-              <div className="cand-kpi-card cand-kpi-milestone">
+              <div className="cand-kpi-card">
                 <span className="cand-kpi-label">Next milestone</span>
                 <div className="cand-kpi-value">
                   {(insights?.next_milestone ?? 3.0).toFixed(1)}
+                  <span className="cand-kpi-denom"> / 10</span>
                 </div>
                 <span className="cand-kpi-sub">
                   Average rating target for your next tier
