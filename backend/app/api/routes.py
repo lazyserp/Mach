@@ -102,6 +102,10 @@ def list_my_interviews(user: dict = Depends(get_current_user)):
     interviews = db.list_interviews_for_user(user['id'])
     return {"interviews": interviews}
 
+@router.get("/api/candidate/insights")
+def get_candidate_insights_endpoint(user: dict = Depends(get_current_user)):
+    return db.get_candidate_insights(user["id"])
+
 
 @router.get("/api/interviews/{interview_id}")
 def get_interview(interview_id: str):

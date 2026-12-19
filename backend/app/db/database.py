@@ -541,4 +541,117 @@ def update_interview_review_status(
     finally:
         conn.close()
 
+
+def get_candidate_insights(user_id: str) -> dict :
+    conn = _get_connection()
+
+    try:
+        rows = conn.execute("""
+                            SELECT status, role_title, scorecard_json, created_at
+                            FROM interviews
+                            WHERE created_by_user_id = ? AND mode = 'practice'
+                            ORDER BY created_at DESC
+                            """,
+                            (user_id,),).fetchall()
+    finally:
+        conn.close()
+
     
+    month_prefix = datetime.now(timezone.utc).strftime("%Y-%m")
+    interviews_this_month = 0
+    completed_this_month = 0
+    in_progress_this_month = 0
+
+    scored_runs: list[tuple[float, str, dict]] = []
+    latest_role_title = rows[0]["role_title"] if rows else None
+
+    for row in rows:
+        created_at = row["created_at"] or ""
+        if created_at.startswith(month_prefix):
+            interviews_this_month += 1
+            if row["status"] == "completed":
+                completed_this_month += 1
+            else:
+                in_progress_this_month += 1
+        if row["scorecard_json"]:
+            sc = json.loads(row["scorecard_json"])
+            overall = sc.get("overall_score_10")
+            if overall is not None:
+                scored_runs.append((float(overall), row["role_title"],sc))
+
+
+    # 2. Average, best score, and chronological sparkline (oldest -> newest, last 8)
+    average_rating: float | None = None
+    best_score: float | None = None
+    best_role_title: str | None = None
+    score_trend: list[float] = []
+
+    if scored_runs:
+        scores = [s for s, _, _ in scored_runs]
+        average_rating = round(sum(scores) / len(scores), 1)
+        best_score, best_role_title, _ = max(scored_runs, key=lambda x: x[0])
+        score_trend = [round(s, 1) for s, _, _ in reversed(scored_runs[:8])]
+
+    # 3. Next milestone target
+    milestones = [3.0, 5.0, 7.0, 8.5, 9.5]
+    current_avg = average_rating or 0.0
+    next_milestone = next((m for m in milestones if m > current_avg), 10.0)
+
+    # 4. Weakest rubric criteria across the 10 most recent scored runs
+    skill_totals: dict[str, dict] = {}
+    for _, _, sc in scored_runs[:10]:
+        for item in sc.get("rubric_scores") or []:
+            criterion = (item.get("criterion") or "").strip()
+            max_score = float(item.get("max_score") or 0)
+            score = item.get("score")
+            if not criterion or max_score <= 0 or score is None:
+                continue
+
+            normalized_10 = (float(score) / max_score) * 10.0
+            key = criterion.lower()
+            if key not in skill_totals:
+                skill_totals[key] = {"criterion": criterion, "sum": 0.0, "count": 0}
+            skill_totals[key]["sum"] += normalized_10
+            skill_totals[key]["count"] += 1
+
+    areas_to_improve = sorted(
+        [
+            {
+                "criterion": entry["criterion"],
+                "avg_score_10": round(entry["sum"] / entry["count"], 1),
+                "count": entry["count"],
+            }
+            for entry in skill_totals.values()
+        ],
+        key=lambda x: x["avg_score_10"],
+    )[:4]
+
+    # 5. Recommended next focus based on the lowest-rated skill
+    recommended_next = None
+    if areas_to_improve:
+        weakest = areas_to_improve[0]["criterion"]
+        recommended_next = {
+            "title": f"Focus: {weakest}",
+            "subtitle": (
+                f"A focused 10-minute round to strengthen {weakest.lower()}, "
+                "based on your lowest-rated skill."
+            ),
+            "focus_note": (
+                f"Focus heavily on {weakest} and ask clear, step-by-step questions "
+                "so the candidate can practice explaining it."
+            ),
+            "role_title": latest_role_title,
+        }
+
+    return {
+        "interviews_this_month": interviews_this_month,
+        "completed_this_month": completed_this_month,
+        "in_progress_this_month": in_progress_this_month,
+        "average_rating": average_rating,
+        "best_score": round(best_score, 1) if best_score is not None else None,
+        "best_role_title": best_role_title,
+        "next_milestone": next_milestone,
+        "score_trend": score_trend,
+        "areas_to_improve": areas_to_improve,
+        "recommended_next": recommended_next,
+    }

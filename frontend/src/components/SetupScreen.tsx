@@ -50,6 +50,7 @@ function getVoicePreviewUrl(langCode: string, voice: string): string {
 interface SetupScreenProps {
   role: UserRole;
   defaultName?: string;
+  initialNotes?: string;
   onCreated: (res: CreateInterviewResponse, candidateName: string) => void;
   onCancel?: () => void;
 }
@@ -57,6 +58,7 @@ interface SetupScreenProps {
 export default function SetupScreen({
   role,
   defaultName = '',
+  initialNotes = '',
   onCreated,
   onCancel,
 }: SetupScreenProps) {
@@ -73,7 +75,7 @@ export default function SetupScreen({
   const [uploadingResume, setUploadingResume] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
-  const [additionalNotes, setAdditionalNotes] = useState('');
+  const [additionalNotes, setAdditionalNotes] = useState(initialNotes);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 

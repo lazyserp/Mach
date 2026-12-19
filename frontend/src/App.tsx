@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import ApplyRoleScreen from './components/ApplyRoleScreen';
 import AuthScreen from './components/AuthScreen';
+import CandidateDashboard from './components/CandidateDashboard';
 import Dashboard from './components/Dashboard';
 import InterviewRoom, { type InterviewResult } from './components/InterviewRoom';
 import ReportScreen from './components/ReportScreen';
@@ -428,6 +429,17 @@ export default function App() {
         integrityEvents={openReport.integrityEvents}
         closingNote={openReport.closingNote}
         onBack={() => setOpenReport(null)}
+      />
+    );
+  }
+
+  if (user.role === 'candidate') {
+    return (
+      <CandidateDashboard
+        user={user}
+        onStartPractice={handleStartPractice}
+        onOpenReport={handleOpenReport}
+        onLogout={handleLogout}
       />
     );
   }

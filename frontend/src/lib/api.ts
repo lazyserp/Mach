@@ -1,5 +1,6 @@
 import type {
   ApplyToRolePayload,
+  CandidateInsights,
   CreateInterviewPayload,
   CreateInterviewResponse,
   CreateRolePayload,
@@ -80,6 +81,10 @@ export async function createInterview(payload: CreateInterviewPayload): Promise<
 export async function listMyInterviews(): Promise<InterviewSummary[]> {
   const data = await apiFetch('/api/interviews');
   return data.interviews;
+}
+
+export async function getCandidateInsights(): Promise<CandidateInsights> {
+  return apiFetch('/api/candidate/insights');
 }
 
 export async function getInterview(interviewId: string): Promise<InterviewDetail> {

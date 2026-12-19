@@ -194,3 +194,29 @@ export interface ApplyToRolePayload {
   candidate_email: string;
   resume_text: string;
 }
+
+export interface WeakSkill {
+  criterion: string;
+  avg_score_10: number;
+  count: number;
+}
+
+export interface RecommendedPractice {
+  title: string;
+  subtitle: string;
+  focus_note: string;
+  role_title: string | null;
+}
+
+export interface CandidateInsights {
+  interviews_this_month: number;
+  completed_this_month: number;
+  in_progress_this_month: number;
+  average_rating: number | null;
+  best_score: number | null;
+  best_role_title: string | null;
+  next_milestone: number;
+  score_trend: number[];
+  areas_to_improve: WeakSkill[];
+  recommended_next: RecommendedPractice | null;
+}
