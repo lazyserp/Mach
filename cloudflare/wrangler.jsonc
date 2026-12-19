@@ -3,6 +3,7 @@
 	"name": "mach-ai",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-04-01",
+	"keep_vars": true,
 	"observability": {
 		"enabled": true
 	},
@@ -23,7 +24,7 @@
 			"class_name": "MachBackendContainer",
 			"image": "../backend/Dockerfile",
 			"instance_type": "basic",
-			"max_instances": 3
+			"max_instances": 1
 		}
 	],
 	"durable_objects": {

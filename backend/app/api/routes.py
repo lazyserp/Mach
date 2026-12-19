@@ -23,6 +23,7 @@ router = APIRouter()
 def health():
     return {
         "status": "ok",
+        "database": "d1" if db._is_d1_configured() else "sqlite",
         "live_model": settings.gemini_live_model,
         "decision_model": settings.gemini_decision_model,
     }
