@@ -48,6 +48,7 @@ MODE GUIDANCE:
 {diff_text}
 
 PLAN REQUIREMENTS:
+- role_title: Keep it short, clean, and brief — 2 to 4 words max (e.g. "Backend Engineer", "Product Manager", "Data Analyst"). Do NOT include parenthetical tech stacks, team suffixes, or locations.
 - {question_guidance}
 - Avoid generic textbook questions. Every question should feel personalized to this candidate and role.
 - Include 4 to 5 clear rubric criteria to evaluate the candidate objectively.{notes_section}

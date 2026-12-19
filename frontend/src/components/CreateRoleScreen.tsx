@@ -140,7 +140,8 @@ export default function CreateRoleScreen({ onCreated, onCancel }: CreateRoleScre
             type="text"
             required
             minLength={2}
-            placeholder="e.g. Senior Backend Engineer (Python / FastAPI)"
+            maxLength={50}
+            placeholder="e.g. Backend Engineer"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />

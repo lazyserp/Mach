@@ -1,6 +1,7 @@
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class InterviewQuestion(BaseModel):
@@ -15,6 +16,20 @@ class InterviewPlan(BaseModel):
     candidate_summary: str
     rubric_criteria: list[str]  # 4-5 skills/traits to grade on
     questions: list[InterviewQuestion]
+
+    @field_validator("role_title")
+    @classmethod
+    def shorten_role_title(cls, value: str) -> str:
+        # Strip parenthetical tech stacks & trailing dash/pipe subtitles so titles stay crisp
+        cleaned = re.sub(r"\s*\([^)]*\)", "", value or "")
+        cleaned = re.split(r"\s+[–—\-|]\s+", cleaned, maxsplit=1)[0]
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" -|:,")
+        words = cleaned.split()
+        if len(words) > 5:
+            cleaned = " ".join(words[:5])
+        if len(cleaned) > 48:
+            cleaned = cleaned[:48].rsplit(" ", 1)[0]
+        return cleaned or "Voice Interview"
 
 
 class EvidencePoint(BaseModel):
