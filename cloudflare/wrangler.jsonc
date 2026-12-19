@@ -41,13 +41,5 @@
 				"MachBackendContainer"
 			]
 		}
-	],
-	"d1_databases": [
-		{
-			"binding": "mach_db",
-			"database_name": "mach-db",
-			"database_id": "e9a61a21-0b27-48bc-be87-89932e5e99fc",
-			"remote": true
-		}
 	]
 }
