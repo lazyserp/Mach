@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createInterview } from '../lib/api';
+import { createInterview, parseResume } from '../lib/api';
 import type {
   CreateInterviewResponse,
   InterviewDifficulty,
@@ -9,6 +9,11 @@ import type {
 } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
 import SegmentedControl from './SegmentedControl';
+
+
+const [uploadingResume, setUploadingResume] = useState(false);
+const [uploadedFileName, setUploadedFileName] = useState('');
+const [isDragging, setIsDragging] = useState(false);
 
 const DURATION_OPTIONS = [
   { value: '10' as const, label: '10 mins' },
@@ -130,6 +135,20 @@ export default function SetupScreen({
     setLanguageCode(nextLang);
     playPreview(nextLang, voiceName);
   }
+  async function handleResumeFile(file: File | undefined) {
+  if (!file) return;
+  setError('');
+  setUploadingResume(true);
+  try {
+    const res = await parseResume(file);
+    setResumeText(res.text);
+    setUploadedFileName(res.filename);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Failed to parse resume');
+  } finally {
+    setUploadingResume(false);
+  }
+}
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -331,12 +350,56 @@ export default function SetupScreen({
           <label htmlFor="resume">
             {isRecruiter ? "Candidate's Resume" : 'Your Resume'}
           </label>
+
+          <label
+            className={[
+              'upload-zone',
+              isDragging ? 'dragging' : '',
+              uploadedFileName ? 'has-file' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void handleResumeFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt"
+              hidden
+              disabled={uploadingResume}
+              onChange={(e) => {
+                void handleResumeFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <span className="upload-zone-title">
+              {uploadingResume
+                ? 'Extracting resume text...'
+                : uploadedFileName
+                  ? `Loaded: ${uploadedFileName} · Click or drop to replace`
+                  : 'Drop your PDF or DOCX resume here, or click to browse'}
+            </span>
+            <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
+          </label>
+
+          <div className="upload-or-divider" aria-hidden="true">
+            <span>or paste text</span>
+          </div>
+
           <textarea
             id="resume"
             rows={5}
             required
             minLength={20}
-            placeholder="Paste resume highlights and projects..."
+            placeholder="Paste resume highlights and projects (or upload a file above to auto-fill)..."
             value={resumeText}
             onChange={(e) => setResumeText(e.target.value)}
           />

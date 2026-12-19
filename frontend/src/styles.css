@@ -640,6 +640,77 @@ body {
   }
 }
 
+/* === Resume Drag-and-Drop Upload Zone === */
+.upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 20px 18px;
+  margin-bottom: 0;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(20, 9, 18, 0.18);
+  background: rgba(255, 255, 255, 0.6);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 200ms ease;
+}
+
+.upload-zone:hover,
+.upload-zone.dragging {
+  border-color: var(--crimson);
+  background: rgba(158, 25, 61, 0.04);
+  box-shadow: 0 0 0 3px rgba(158, 25, 61, 0.08);
+}
+
+.upload-zone.has-file {
+  border-style: solid;
+  border-color: rgba(158, 25, 61, 0.32);
+  background: var(--surface);
+}
+
+.upload-zone-title {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.upload-zone-sub {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.upload-or-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+
+.upload-or-divider::before,
+.upload-or-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 label {
   display: block;
   font-family: var(--font-mono);

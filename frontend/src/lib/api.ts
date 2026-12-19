@@ -87,3 +87,30 @@ export async function getRecruiterInterview(interviewId: string): Promise<Interv
 export function getInterviewWsUrl(interviewId: string): string {
   return `${WS_BASE}/ws/interview/${interviewId}`;
 }
+
+
+export async function parseResume(
+  file: File,
+): Promise<{ filename: string; text: string; char_count: number }> {
+  const form = new FormData();
+  form.append('file', file);
+
+  const res = await fetch(`${API_BASE}/api/resume/parse`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  });
+
+  if (!res.ok) {
+    let message = `Upload failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data.detail) message = data.detail;
+    } catch {
+      // Ignore non-JSON error
+    }
+    throw new Error(message);
+  }
+
+  return res.json();
+}

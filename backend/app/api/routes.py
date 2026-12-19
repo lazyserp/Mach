@@ -1,7 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, HTTPException, WebSocket
-from fastapi import Depends
+from fastapi import APIRouter, HTTPException, WebSocket,Depends, File, UploadFile
 
 from app.core.config import settings
 from app.db import database as db
@@ -10,6 +9,7 @@ from app.schemas.interview import CreateInterviewRequest
 from app.services.live_bridge import run_websocket_interview
 from app.services.planner import generate_interview_plan
 from app.api.auth import get_current_user
+from app.services.resume_parser import extract_resume_text
 
 router = APIRouter()
 
@@ -27,6 +27,19 @@ def health():
 def get_interview_modes():
     return {"modes": list_modes()}
 
+@router.post("/api/resume/parse")
+async def parse_resume_endpoint(file: UploadFile = File(...), user: dict= Depends(get_current_user)):
+    content = await file.read()
+    try:
+        text = await asyncio.to_thread(extract_resume_text,file.filename or "",content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "filename": file.filename or "resume",
+        "text": text,
+        "char_count": len(text)
+    }
 
 @router.post("/api/interviews")
 async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = Depends(get_current_user)):
