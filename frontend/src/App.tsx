@@ -39,6 +39,14 @@ export default function App() {
     integrityEvents?: InterviewDetail['integrity_events'];
     closingNote?: string | null;
   } | null>(null);
+  const [pendingPracticeReport, setPendingPracticeReport] = useState<{
+    roleTitle: string;
+    candidateName: string;
+    isRecruiter: boolean;
+    scorecard: InterviewDetail['scorecard'];
+    transcript: NonNullable<InterviewDetail['transcript']>;
+    closingNote?: string | null;
+  } | null>(null);
 
   // 1. Load direct invite info if opened via /interview/<id>
   useEffect(() => {
@@ -183,11 +191,13 @@ export default function App() {
     await logout();
     setUser(null);
     setActiveInterview(null);
+    setPendingPracticeReport(null);
     setOpenReport(null);
   }
 
   function handleStartPractice(res: CreateInterviewResponse, candidateName: string) {
     setOpenReport(null);
+    setPendingPracticeReport(null);
     setActiveInterview({
       id: res.interview_id,
       roleTitle: res.role_title || 'Practice Interview',
@@ -198,7 +208,7 @@ export default function App() {
   function handlePracticeEnded(result: InterviewResult) {
     const finished = activeInterview;
     setActiveInterview(null);
-    setOpenReport({
+    setPendingPracticeReport({
       roleTitle: finished?.roleTitle || 'Practice Interview',
       candidateName: finished?.candidateName || user?.full_name || 'Candidate',
       isRecruiter: false,
@@ -245,6 +255,49 @@ export default function App() {
         candidateName={activeInterview.candidateName}
         onEnded={handlePracticeEnded}
       />
+    );
+  }
+
+  if (pendingPracticeReport) {
+    return (
+      <div className="page-shell center-screen">
+        <div className="frame enter-up" style={{ maxWidth: 460, width: '100%' }}>
+          <div className="brand brand-lg">
+            Mach<span className="brand-dot">.</span>
+          </div>
+          <p className="section-label">Session Complete</p>
+          <h1 className="headline-sm">
+            Interview ended.{' '}
+            <span className="headline-muted-inline">Click below to see your results.</span>
+          </h1>
+          <p className="subtitle" style={{ marginTop: 12, marginBottom: 24 }}>
+            Your transcript and practice scorecard for <strong>{pendingPracticeReport.roleTitle}</strong>{' '}
+            are ready.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-accent"
+              onClick={() => {
+                setOpenReport(pendingPracticeReport);
+                setPendingPracticeReport(null);
+              }}
+            >
+              <span>See your results</span>
+              <span className="arrow-nudge" aria-hidden="true">
+                →
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setPendingPracticeReport(null)}
+            >
+              Back to dashboard
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 
