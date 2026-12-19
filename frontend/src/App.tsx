@@ -142,59 +142,65 @@ export default function App() {
       );
     }
 
+    const firstName = inviteInfo.candidate_name?.trim().split(/\s+/)[0] || '';
+
     return (
       <div className="page-shell">
-        <div className="container auth-box">
-          <div className="page-intro">
-            <div className="brand brand-lg">
+        <main className="invite-editorial">
+          <div className="invite-brand enter-up" style={{ '--stagger': 0 } as React.CSSProperties}>
+            <div className="brand">
               Mach<span className="brand-dot">.</span>
             </div>
-            <p className="section-label">Invited Technical Screen</p>
-            <h1 className="headline-sm">
-              {inviteInfo.role_title}.{' '}
-              <span className="headline-muted-inline">
-                {inviteInfo.candidate_name ? `Welcome, ${inviteInfo.candidate_name}.` : 'Ready to begin.'}
-              </span>
-            </h1>
           </div>
 
-          <div className="frame">
-            <div className="meta-row">
-              <span className="meta-label">Interviewer</span>
-              <span className="meta-dots" />
-              <span className="meta-value">Mach AI (Voice)</span>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Planned Questions</span>
-              <span className="meta-dots" />
-              <span className="meta-value">{inviteInfo.total_questions ?? 6}</span>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Duration</span>
-              <span className="meta-dots" />
-              <span className="meta-value">{inviteInfo.duration_minutes ?? 10} mins</span>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Audio Tip</span>
-              <span className="meta-dots" />
-              <span className="meta-value">Headphones recommended</span>
-            </div>
-
-            <p className="report-caveat" style={{ marginTop: 18 }}>
-              You will speak with an AI interviewer. Your transcript and basic browser focus signals
-              are shared with the hiring team for human review.
+          <div className="invite-body">
+            <p className="invite-greeting enter-up" style={{ '--stagger': 1 } as React.CSSProperties}>
+              {firstName
+                ? `Hi ${firstName}, you\u2019re invited to a screen for`
+                : 'You\u2019re invited to a screen for'}
             </p>
 
-            <button
-              type="button"
-              className="btn-accent full-width"
-              onClick={() => setInviteStage('live')}
-            >
-              <span>Enter Interview Room</span>
-              <span>→</span>
-            </button>
+            <h1 className="invite-title enter-up" style={{ '--stagger': 2 } as React.CSSProperties}>
+              {inviteInfo.role_title}
+            </h1>
+
+            <div className="invite-divider enter-up" style={{ '--stagger': 3 } as React.CSSProperties} />
+
+            <div className="invite-stats enter-up" style={{ '--stagger': 4 } as React.CSSProperties}>
+              <div className="invite-stat">
+                <div className="invite-stat-val">{inviteInfo.total_questions ?? 6}</div>
+                <div className="invite-stat-label">questions</div>
+              </div>
+
+              <div className="invite-stat">
+                <div className="invite-stat-val">{inviteInfo.duration_minutes ?? 10}</div>
+                <div className="invite-stat-label">minutes</div>
+              </div>
+
+              <div className="invite-stat">
+                <div className="invite-stat-val">Voice</div>
+                <div className="invite-stat-label">headphones help</div>
+              </div>
+            </div>
+
+            <div className="invite-cta-wrap enter-up" style={{ '--stagger': 5 } as React.CSSProperties}>
+              <button
+                type="button"
+                className="btn-accent invite-start-btn"
+                onClick={() => setInviteStage('live')}
+              >
+                <span>Start interview</span>
+                <span className="arrow-nudge" aria-hidden="true">
+                  →
+                </span>
+              </button>
+
+              <p className="invite-footnote">
+                An AI interviewer. Your transcript and tab focus are shared with the hiring team.
+              </p>
+            </div>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
