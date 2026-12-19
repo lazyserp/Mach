@@ -48,8 +48,16 @@ class Settings:
     database_path: Path = field(
         default_factory=lambda: Path(os.getenv("DATABASE_PATH", str(BACKEND_DIR / "mach.db")))
     )
+    cloudflare_account_id: str = field(default_factory=lambda: os.getenv("CLOUDFLARE_ACCOUNT_ID", ""))
+    cloudflare_d1_database_id: str = field(
+        default_factory=lambda: os.getenv("CLOUDFLARE_D1_DATABASE_ID", "")
+    )
+    cloudflare_api_token: str = field(default_factory=lambda: os.getenv("CLOUDFLARE_API_TOKEN", ""))
     jwt_secret: str = field(
         default_factory=lambda: os.getenv("JWT_SECRET", "dev-insecure-secret-change-me")
+    )
+    cookie_secure: bool = field(
+        default_factory=lambda: os.getenv("COOKIE_SECURE", "false").lower() == "true"
     )
     storage_dir: Path = field(
         default_factory=lambda: Path(os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage")))

@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app.core.config import settings
 from app.core.security import (create_access_token,decode_access_token,hash_password,verify_password)
 from app.db import database as db
 
@@ -20,7 +21,15 @@ class LoginRequest(BaseModel):
 COOKIE_NAME = "mach_access_token"
 def _set_auth_cookie(response: Response, user_id: str , role: str) -> None:
     token  = create_access_token(user_id, role)
-    response.set_cookie(key=COOKIE_NAME,value=token,httponly=True,samesite="lax",secure=False, max_age=60 * 60 * 24 * 7,path="/",)
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=60 * 60 * 24 * 7,
+        path="/",
+    )
 
 
 def get_current_user(request: Request) -> dict:

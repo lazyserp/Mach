@@ -3,13 +3,96 @@ import secrets
 import sqlite3
 import uuid
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
+
+import httpx
 
 from app.core.config import settings
 from app.schemas.interview import InterviewPlan
 
+_d1_http_client: httpx.Client | None = None
 
-def _get_connection() -> sqlite3.Connection:
+
+def _is_d1_configured() -> bool:
+    return bool(
+        settings.cloudflare_account_id
+        and settings.cloudflare_d1_database_id
+        and settings.cloudflare_api_token
+    )
+
+
+def _get_d1_http_client() -> httpx.Client:
+    global _d1_http_client
+    if _d1_http_client is None:
+        _d1_http_client = httpx.Client(
+            base_url=(
+                f"https://api.cloudflare.com/client/v4/accounts/"
+                f"{settings.cloudflare_account_id}/d1/database/{settings.cloudflare_d1_database_id}"
+            ),
+            headers={
+                "Authorization": f"Bearer {settings.cloudflare_api_token}",
+                "Content-Type": "application/json",
+            },
+            timeout=30.0,
+        )
+    return _d1_http_client
+
+
+class _D1Cursor:
+    def __init__(self, rows: list[dict[str, Any]], rowcount: int) -> None:
+        self._rows = rows
+        self._index = 0
+        self.rowcount = rowcount
+
+    def fetchone(self) -> dict[str, Any] | None:
+        if self._index >= len(self._rows):
+            return None
+        row = self._rows[self._index]
+        self._index += 1
+        return row
+
+    def fetchall(self) -> list[dict[str, Any]]:
+        remaining = self._rows[self._index :]
+        self._index = len(self._rows)
+        return remaining
+
+
+class _D1Connection:
+    """Minimal sqlite3.Connection-compatible adapter backed by Cloudflare D1 REST API."""
+
+    def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> _D1Cursor:
+        payload: dict[str, Any] = {"sql": sql}
+        if params:
+            payload["params"] = list(params)
+        resp = _get_d1_http_client().post("/query", json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        if not data.get("success"):
+            raise RuntimeError(f"Cloudflare D1 query failed: {data.get('errors')}")
+        result_sets = data.get("result") or []
+        first = result_sets[0] if result_sets else {}
+        rows = first.get("results") or []
+        meta = first.get("meta") or {}
+        return _D1Cursor(rows=rows, rowcount=int(meta.get("changes", 0)))
+
+    def executescript(self, sql_script: str) -> None:
+        statements = [stmt.strip() for stmt in sql_script.split(";") if stmt.strip()]
+        for stmt in statements:
+            self.execute(stmt)
+
+    def commit(self) -> None:
+        pass
+
+    def rollback(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def _get_connection() -> sqlite3.Connection | _D1Connection:
+    if _is_d1_configured():
+        return _D1Connection()
     conn = sqlite3.connect(settings.database_path)
     conn.row_factory = sqlite3.Row
     return conn

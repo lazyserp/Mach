@@ -15,8 +15,14 @@ import type {
   User,
 } from '../types/interview';
 
-export const API_BASE = 'http://localhost:8000';
-export const WS_BASE = 'ws://localhost:8000';
+export const API_BASE =
+  import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? 'http://localhost:8000' : '');
+
+export const WS_BASE =
+  import.meta.env.VITE_WS_BASE ??
+  (import.meta.env.DEV
+    ? 'ws://localhost:8000'
+    : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`);
 
 // Helper to send requests to our FastAPI backend with login cookies included
 async function apiFetch(path: string, options: RequestInit = {}) {

@@ -1,0 +1,53 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "mach-ai",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-04-01",
+	"observability": {
+		"enabled": true
+	},
+	// Serves the built Vite React frontend directly from Cloudflare's edge
+	"assets": {
+		"directory": "../frontend/dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*",
+			"/ws/*",
+			"/health"
+		]
+	},
+	// Runs the FastAPI backend inside a Cloudflare Container (scales to zero when idle)
+	"containers": [
+		{
+			"class_name": "MachBackendContainer",
+			"image": "../backend/Dockerfile",
+			"instance_type": "basic",
+			"max_instances": 3
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "MACH_BACKEND",
+				"class_name": "MachBackendContainer"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"MachBackendContainer"
+			]
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "mach_db",
+			"database_name": "mach-db",
+			"database_id": "e9a61a21-0b27-48bc-be87-89932e5e99fc",
+			"remote": true
+		}
+	]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "mach-cloudflare-deploy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix ../frontend ci && npm --prefix ../frontend run build",
+    "build:frontend": "npm --prefix ../frontend run build",
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "npm run build:frontend && wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "latest"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "latest",
+    "typescript": "^5.7.2",
+    "wrangler": "latest"
+  }
+}
