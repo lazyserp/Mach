@@ -108,9 +108,9 @@ export default function App() {
             <div className="brand brand-lg">
               Mach<span className="brand-dot">.</span>
             </div>
-            <h1 className="headline">
+            <h1 className="headline-sm">
               Interview submitted.{' '}
-              <span className="headline-muted">Thank you for your time.</span>
+              <span className="headline-muted-inline">Thank you for your time.</span>
             </h1>
             <p className="subtitle" style={{ marginTop: 12 }}>
               Your responses for <strong>{inviteInfo.role_title}</strong> have been saved and sent
@@ -129,9 +129,9 @@ export default function App() {
               Mach<span className="brand-dot">.</span>
             </div>
             <p className="section-label">Invited Technical Screen</p>
-            <h1 className="headline">
+            <h1 className="headline-sm">
               {inviteInfo.role_title}.{' '}
-              <span className="headline-muted">
+              <span className="headline-muted-inline">
                 {inviteInfo.candidate_name ? `Welcome, ${inviteInfo.candidate_name}.` : 'Ready to begin.'}
               </span>
             </h1>
@@ -149,6 +149,11 @@ export default function App() {
               <span className="meta-value">{inviteInfo.total_questions ?? 6}</span>
             </div>
             <div className="meta-row">
+              <span className="meta-label">Duration</span>
+              <span className="meta-dots" />
+              <span className="meta-value">{inviteInfo.duration_minutes ?? 10} mins</span>
+            </div>
+            <div className="meta-row">
               <span className="meta-label">Audio Tip</span>
               <span className="meta-dots" />
               <span className="meta-value">Headphones recommended</span>
@@ -161,7 +166,7 @@ export default function App() {
 
             <button
               type="button"
-              className="btn-primary full-width"
+              className="btn-accent full-width"
               onClick={() => setInviteStage('live')}
             >
               <span>Enter Interview Room</span>

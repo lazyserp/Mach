@@ -1,10 +1,12 @@
 export type InterviewMode = 'practice' | 'recruiter';
+export type InterviewDuration = 10 | 30;
 
 export interface CreateInterviewPayload {
   job_description: string;
   resume_text: string;
   mode: InterviewMode;
   candidate_name: string;
+  duration_minutes: InterviewDuration;
 }
 
 export interface CreateInterviewResponse {
@@ -12,6 +14,7 @@ export interface CreateInterviewResponse {
   mode: InterviewMode;
   role_title?: string;
   total_questions?: number;
+  duration_minutes?: InterviewDuration;
   invite_path: string;
   ws_path: string;
 }
@@ -79,6 +82,7 @@ export interface InterviewSummary {
   created_at: string;
   overall_score_10: number | null;
   recommendation: string | null;
+  duration_minutes?: number;
 }
 
 export interface InterviewDetail {
@@ -88,6 +92,7 @@ export interface InterviewDetail {
   candidate_name: string;
   role_title: string;
   created_at: string;
+  duration_minutes?: number;
   total_questions?: number;
   transcript?: TranscriptTurn[];
   scorecard?: Scorecard | null;

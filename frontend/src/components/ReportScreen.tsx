@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Scorecard, TranscriptTurn } from '../types/interview';
 
 interface AnswerNote {
@@ -24,13 +25,17 @@ interface ReportScreenProps {
   onBack: () => void;
 }
 
-// Renders 5 crisp horizontal hairline ticks filled in Brushed Brass
+// Renders 5 crisp horizontal rubric ticks with staggered left-to-right grow-in
 function TickBar({ ratio }: { ratio: number }) {
   const filledCount = Math.round(Math.max(0, Math.min(1, ratio)) * 5);
   return (
     <div className="tick-bar" aria-label={`${filledCount} of 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} className={n <= filledCount ? 'tick filled' : 'tick'} />
+        <span
+          key={n}
+          className={n <= filledCount ? 'tick filled' : 'tick'}
+          style={{ '--tick-idx': n - 1 } as CSSProperties}
+        />
       ))}
     </div>
   );
@@ -89,10 +94,10 @@ export default function ReportScreen({
         </div>
       </header>
 
-      {/* 2-Column Hairline Layout */}
+      {/* 2-Column Editorial Layout */}
       <div className="report-layout">
         {/* Left Sticky Score Rail */}
-        <aside className="report-rail">
+        <aside className="report-rail enter-up" style={{ '--stagger': 0 } as CSSProperties}>
           <p className="section-label">Overall Score</p>
 
           <div>
@@ -102,7 +107,7 @@ export default function ReportScreen({
 
           {scorecard && (
             <div style={{ marginTop: 14 }}>
-              <span className="pill pill-brass">
+              <span className="pill pill-accent">
                 {formatLabel(scorecard.recommendation, isRecruiter)}
                 {confidencePct !== null ? ` · ${confidencePct}%` : ''}
               </span>
@@ -173,7 +178,7 @@ export default function ReportScreen({
         </aside>
 
         {/* Right Evidence Column */}
-        <main className="report-main">
+        <main className="report-main enter-up" style={{ '--stagger': 1 } as CSSProperties}>
           {!scorecard && (
             <div className="report-section">
               <p className="section-label">Status</p>

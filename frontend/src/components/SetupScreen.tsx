@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { createInterview } from '../lib/api';
-import type { CreateInterviewResponse, UserRole } from '../types/interview';
+import type { CreateInterviewResponse, InterviewDuration, UserRole } from '../types/interview';
+import InterviewLoader from './InterviewLoader';
+import SegmentedControl from './SegmentedControl';
+
+const DURATION_OPTIONS = [
+  { value: '10' as const, label: '10 mins' },
+  { value: '30' as const, label: '30 mins' },
+];
 
 interface SetupScreenProps {
   role: UserRole;
@@ -17,6 +24,7 @@ export default function SetupScreen({
 }: SetupScreenProps) {
   const isRecruiter = role === 'recruiter';
   const [candidateName, setCandidateName] = useState(isRecruiter ? '' : defaultName);
+  const [durationMinutes, setDurationMinutes] = useState<InterviewDuration>(10);
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,6 +41,7 @@ export default function SetupScreen({
         resume_text: resumeText,
         mode: isRecruiter ? 'recruiter' : 'practice',
         candidate_name: candidateName,
+        duration_minutes: durationMinutes,
       });
 
       onCreated(res, candidateName.trim() || 'Candidate');
@@ -56,13 +65,25 @@ export default function SetupScreen({
 
   return (
     <div>
+      {loading && (
+        <InterviewLoader
+          eyebrow={isRecruiter ? 'Building Screen' : 'Preparing Session'}
+          title={
+            isRecruiter
+              ? 'Tailoring your interview plan...'
+              : 'Setting up your live interview...'
+          }
+          mode="overlay"
+        />
+      )}
+
       <div className="page-intro">
         <p className="section-label">
           {isRecruiter ? 'New Candidate Screen' : 'New Practice Session'}
         </p>
-        <h1 className="headline">
+        <h1 className="headline-sm">
           {isRecruiter ? 'Create a tailored interview.' : 'Practice a live technical screen.'}{' '}
-          <span className="headline-muted">
+          <span className="headline-muted-inline">
             {isRecruiter
               ? 'Mach probes the candidate on real resume claims.'
               : 'Questions adapt to your JD and resume.'}
@@ -82,6 +103,17 @@ export default function SetupScreen({
             placeholder="e.g. Aman Jha"
             value={candidateName}
             onChange={(e) => setCandidateName(e.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label>Interview Duration</label>
+          <SegmentedControl
+            options={DURATION_OPTIONS}
+            value={String(durationMinutes) as '10' | '30'}
+            onChange={(next) => setDurationMinutes(Number(next) as InterviewDuration)}
+            variant="light"
+            ariaLabel="Interview duration"
           />
         </div>
 
@@ -115,10 +147,14 @@ export default function SetupScreen({
 
         {error && <p className="error-text">{error}</p>}
 
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="submit" className="btn-primary" disabled={loading}>
+        <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
+          <button type="submit" className="btn-accent" disabled={loading}>
             <span>{buttonText}</span>
-            {!loading && <span className="keycap">↵</span>}
+            {!loading && (
+              <span className="arrow-nudge" aria-hidden="true">
+                →
+              </span>
+            )}
           </button>
 
           {onCancel && (
