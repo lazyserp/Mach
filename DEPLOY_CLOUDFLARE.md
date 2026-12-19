@@ -5,6 +5,7 @@ This deploys your entire app on Cloudflare under **one URL** — no local Docker
 - **Frontend (`frontend/dist`)** — Served from Cloudflare's edge via Workers Static Assets.
 - **Backend (`backend/`)** — FastAPI + Gemini Live WebSockets running in a **Cloudflare Container** (built automatically from `backend/Dockerfile`, scales to zero after 10 min idle).
 - **Database** — **Cloudflare D1** (persistent SQLite, \$0 extra).
+- **Proctor Media Storage** — **Cloudflare R2** (persistent JPEG camera snapshots, zero egress fees).
 
 ---
 
@@ -60,6 +61,10 @@ This deploys your entire app on Cloudflare under **one URL** — no local Docker
    - `CLOUDFLARE_ACCOUNT_ID` — your Account ID from Step 1
    - `CLOUDFLARE_D1_DATABASE_ID` — your `mach-db` Database ID from Step 1
    - `CLOUDFLARE_API_TOKEN` — your D1 API Token from Step 2
+   - *(Recommended for persistent proctor snapshots)* Create an R2 bucket (`mach-proctor-media`) in **Storage & Databases → R2 Object Storage → Manage R2 API Tokens → Create API Token (Object Read & Write)**, then add:
+     - `CLOUDFLARE_R2_BUCKET` — e.g. `mach-proctor-media`
+     - `CLOUDFLARE_R2_ACCESS_KEY_ID` — R2 S3 Access Key ID
+     - `CLOUDFLARE_R2_SECRET_ACCESS_KEY` — R2 S3 Secret Access Key
    - *(Optional)* `GEMINI_PLANNER_MODEL`, `GEMINI_LIVE_MODEL`, `GEMINI_DECISION_MODEL`, `GEMINI_EVIDENCE_MODEL` if you want to override the defaults.
 3. Click **Deploy** to apply the secrets.
 
