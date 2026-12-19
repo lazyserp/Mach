@@ -820,18 +820,18 @@ select:focus {
   line-height: 1.35;
 }
 
-/* === Buttons (Obsidian Pill, Grainient Accent Pill, Clean White Pill) === */
+/* === Buttons (Unified Crisp 10px Radius System) === */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--ink);
-  border-radius: 999px;
-  padding: 12px 22px;
+  border-radius: 10px;
+  padding: 10px 18px;
   font-family: var(--font-sans);
   font-weight: 500;
-  font-size: 0.91rem;
+  font-size: 0.87rem;
   cursor: pointer;
   background: var(--ink);
   color: #fbf7fa;
@@ -865,11 +865,11 @@ select:focus {
   justify-content: center;
   gap: 8px;
   border: 1px solid rgba(232, 138, 171, 0.28);
-  border-radius: 999px;
-  padding: 12px 24px;
+  border-radius: 10px;
+  padding: 10px 20px;
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   letter-spacing: -0.01em;
   cursor: pointer;
   background-image: var(--grad-cta);
@@ -920,8 +920,8 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink);
-  border-radius: 999px;
-  padding: 9px 18px;
+  border-radius: 10px;
+  padding: 9px 16px;
   font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 500;
@@ -963,10 +963,10 @@ button:hover:not(:disabled) .arrow-nudge {
   justify-content: center;
   gap: 8px;
   border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 999px;
-  padding: 8px 18px;
+  border-radius: 10px;
+  padding: 8px 16px;
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 500;
   background: #fbf7fa;
   color: var(--ink);
@@ -2019,9 +2019,9 @@ button:hover:not(:disabled) .arrow-nudge {
 }
 
 .invite-start-btn {
-  border-radius: 12px;
-  padding: 13px 26px;
-  font-size: 0.92rem;
+  border-radius: 10px;
+  padding: 12px 24px;
+  font-size: 0.9rem;
 }
 
 .invite-setup-card {
