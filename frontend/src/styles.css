@@ -525,6 +525,121 @@ body {
   }
 }
 
+/* === Voice Picker Cards with Instant Demo Playback === */
+.voice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.voice-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(20, 9, 18, 0.08);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 200ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.voice-card:hover {
+  border-color: rgba(20, 9, 18, 0.16);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.voice-card:active {
+  transform: scale(0.985);
+}
+
+.voice-card.selected {
+  border-color: rgba(20, 9, 18, 0.16);
+  background: var(--surface);
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 6px rgba(17, 9, 16, 0.06),
+    0 10px 24px rgba(26, 10, 24, 0.1);
+}
+
+.voice-card-text strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.voice-card-text small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.voice-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-subtle);
+  color: var(--ink-soft);
+  flex-shrink: 0;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.voice-card.selected .voice-card-icon {
+  background: var(--accent-tint);
+  color: var(--crimson);
+}
+
+.voice-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 12px;
+}
+
+.voice-eq span {
+  width: 2px;
+  height: 5px;
+  border-radius: 99px;
+  background: currentColor;
+  animation: voice-eq-pulse 0.72s ease-in-out infinite;
+}
+
+.voice-eq span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.voice-eq span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes voice-eq-pulse {
+  0%, 100% {
+    height: 4px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .voice-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 label {
   display: block;
   font-family: var(--font-mono);

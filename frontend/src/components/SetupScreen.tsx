@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createInterview } from '../lib/api';
 import type {
   CreateInterviewResponse,
@@ -27,10 +27,10 @@ const DIFFICULTY_OPTIONS = [
 ];
 
 const VOICE_OPTIONS = [
-  { value: 'Kore', label: 'Kore — Calm & crisp' },
-  { value: 'Puck', label: 'Puck — Warm & conversational' },
-  { value: 'Fenrir', label: 'Fenrir — Deep & steady' },
-  { value: 'Aoede', label: 'Aoede — Bright & articulate' },
+  { value: 'Kore', name: 'Kore', tone: 'Calm & crisp', previewUrl: '/voices/kore.wav' },
+  { value: 'Puck', name: 'Puck', tone: 'Warm & natural', previewUrl: '/voices/puck.wav' },
+  { value: 'Fenrir', name: 'Fenrir', tone: 'Deep & steady', previewUrl: '/voices/fenrir.wav' },
+  { value: 'Aoede', name: 'Aoede', tone: 'Bright & clear', previewUrl: '/voices/aoede.wav' },
 ];
 
 interface SetupScreenProps {
@@ -52,14 +52,61 @@ export default function SetupScreen({
   const [interviewType, setInterviewType] = useState<InterviewType>('general');
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('standard');
   const [voiceName, setVoiceName] = useState('Kore');
+  const [playingVoice, setPlayingVoice] = useState<string | null>(null);
   const [jobDescription, setJobDescription] = useState('');
   const [resumeText, setResumeText] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  function stopPreview() {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+      previewAudioRef.current = null;
+    }
+    setPlayingVoice(null);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current = null;
+      }
+    };
+  }, []);
+
+  function handleSelectVoice(option: (typeof VOICE_OPTIONS)[number]) {
+    const wasPlayingSame = playingVoice === option.value;
+    setVoiceName(option.value);
+    stopPreview();
+
+    if (wasPlayingSame) {
+      return;
+    }
+
+    const audio = new Audio(option.previewUrl);
+    previewAudioRef.current = audio;
+    setPlayingVoice(option.value);
+
+    const clearIfCurrent = () => {
+      if (previewAudioRef.current === audio) {
+        previewAudioRef.current = null;
+        setPlayingVoice(null);
+      }
+    };
+
+    audio.addEventListener('ended', clearIfCurrent);
+    audio.addEventListener('error', clearIfCurrent);
+    void audio.play().catch(clearIfCurrent);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    stopPreview();
     setError('');
     setLoading(true);
 
@@ -164,32 +211,61 @@ export default function SetupScreen({
           </div>
         </div>
 
-        <div className="setup-row">
-          <div className="field">
-            <label>Difficulty</label>
-            <SegmentedControl
-              options={DIFFICULTY_OPTIONS}
-              value={difficulty}
-              onChange={setDifficulty}
-              variant="light"
-              fullWidth
-              ariaLabel="Interview difficulty"
-            />
-          </div>
+        <div className="field">
+          <label>Difficulty</label>
+          <SegmentedControl
+            options={DIFFICULTY_OPTIONS}
+            value={difficulty}
+            onChange={setDifficulty}
+            variant="light"
+            fullWidth
+            ariaLabel="Interview difficulty"
+          />
+        </div>
 
-          <div className="field">
-            <label htmlFor="voice">Interviewer Voice</label>
-            <select
-              id="voice"
-              value={voiceName}
-              onChange={(e) => setVoiceName(e.target.value)}
-            >
-              {VOICE_OPTIONS.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
+        <div className="field">
+          <label>
+            Interviewer Voice <span style={{ opacity: 0.6 }}>· Click to preview</span>
+          </label>
+          <div className="voice-grid" role="radiogroup" aria-label="Interviewer voice">
+            {VOICE_OPTIONS.map((v) => {
+              const isSelected = voiceName === v.value;
+              const isPlaying = playingVoice === v.value;
+              return (
+                <button
+                  key={v.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  className={[
+                    'voice-card',
+                    isSelected ? 'selected' : '',
+                    isPlaying ? 'playing' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => handleSelectVoice(v)}
+                >
+                  <span className="voice-card-text">
+                    <strong>{v.name}</strong>
+                    <small>{v.tone}</small>
+                  </span>
+                  <span className="voice-card-icon" aria-hidden="true">
+                    {isPlaying ? (
+                      <span className="voice-eq">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    ) : (
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                        <path d="M3 2.2v7.6a.6.6 0 0 0 .92.51l6.1-3.8a.6.6 0 0 0 0-1.02l-6.1-3.8A.6.6 0 0 0 3 2.2Z" />
+                      </svg>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
