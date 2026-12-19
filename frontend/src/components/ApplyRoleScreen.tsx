@@ -238,14 +238,16 @@ export default function ApplyRoleScreen({ roleToken }: ApplyRoleScreenProps) {
 
           {formError && <p className="error-text">{formError}</p>}
 
-          <button type="submit" className="btn-accent full-width" disabled={starting || uploading}>
-            <span>{starting ? 'Preparing interview...' : 'Enter Interview Room'}</span>
-            {!starting && (
-              <span className="arrow-nudge" aria-hidden="true">
-                →
-              </span>
-            )}
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
+            <button type="submit" className="btn-primary" disabled={starting || uploading}>
+              <span>{starting ? 'Preparing interview...' : 'Enter Interview Room'}</span>
+              {!starting && (
+                <span className="arrow-nudge" aria-hidden="true">
+                  →
+                </span>
+              )}
+            </button>
+          </div>
         </form>
       </div>
     </div>
