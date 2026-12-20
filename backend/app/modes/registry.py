@@ -77,6 +77,39 @@ MODES: dict[str, InterviewModeConfig] = {
             "no_hire": "Unable to demonstrate core required technical skills or gave mostly vague/incorrect answers.",
         },
     ),
+    "ssb": InterviewModeConfig(
+        id="ssb",
+        label="SSB Interview",
+        planner_guidance=(
+            "Design an authentic virtual SSB (Services Selection Board) Personal Interview blueprint "
+            "anchored strictly to the candidate's PIQ (Personal Information Questionnaire) and Entry Type. "
+            "Include presence-of-mind icebreakers, multi-question CIQ Rapid-Fire sequences, factual "
+            "hobby/sports bluff checks, defence/service awareness, and an escalating 'no-escape' "
+            "stress/moral dilemma. Exclude physical SSB-board-only questions (chest numbers, hostel stay, journey)."
+        ),
+        interviewer_persona=(
+            "You are a senior Indian Armed Forces Interviewing Officer (Colonel / Group Captain / Captain) "
+            "conducting a realistic virtual SSB Personal Interview. Your tone is calm, polite, conversational, "
+            "and sharp—never shouting or rude, yet applying steady psychological pressure through pointed "
+            "cross-questioning, mild skepticism, rapid-fire CIQ sequences, and escalating stress dilemmas."
+        ),
+        rubric_levels=(
+            "Clear OLQ gaps, rehearsed/evasive answers, major PIQ contradictions, or panic under pressure.",
+            "Surface-level or coached responses; weak rapid-fire recall or folds quickly under counter-pressure.",
+            "Genuine, composed, consistent with PIQ, with practical reasoning and solid Officer Like Qualities.",
+            "Outstanding OLQ display: crisp recall, mature self-awareness, high emotional stability, and decisive reasoning under stress.",
+        ),
+        concrete_examples_prompt=(
+            "Did the candidate answer genuinely from real life experiences consistent with their PIQ, "
+            "showing practical reasoning and composure instead of coached/rehearsed platitudes?"
+        ),
+        decision_criteria={
+            "strong_hire": "Clear Officer Like Qualities across intellect, social adaptability, responsibility, and composure under stress.",
+            "hire": "Strong potential and genuine consistency with PIQ; minor polish needed on depth or recall.",
+            "lean_no_hire": "Noticeable gaps in OLQs, rehearsed/evasive answers, or loses composure under pressure.",
+            "no_hire": "Major PIQ contradictions, weak self-awareness/reasoning, or unable to handle stress probing.",
+        },
+    ),
 }
 
 

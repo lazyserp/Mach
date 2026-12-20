@@ -59,7 +59,7 @@ class CreateInterviewRequest(BaseModel):
     mode: Literal["practice", "recruiter"] = "practice"
     candidate_name: str = Field(default="", max_length=120)
     duration_minutes: Literal[10, 30] = 10
-    interview_type: Literal["general", "technical"] = "general"
+    interview_type: Literal["general", "technical", "ssb"] = "general"
     difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
     voice_name: str = Field(default="Kore", max_length=64)
     language_code: str = Field(default="en-IN", max_length=16)
@@ -70,11 +70,33 @@ class CreateRoleRequest(BaseModel):
     title: str = Field(min_length=2, max_length=160)
     job_description: str = Field(min_length=20, max_length=20000)
     duration_minutes: Literal[10, 30] = 10
-    interview_type: Literal["general", "technical"] = "general"
+    interview_type: Literal["general", "technical", "ssb"] = "general"
     difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
     voice_name: str = Field(default="Kore", max_length=64)
     language_code: str = Field(default="en-IN", max_length=16)
     additional_notes: str = Field(default="", max_length=1500)
+
+
+class CandidatePiqPayload(BaseModel):
+    entry_type: Literal["NDA", "TES", "CDS", "AFCAT", "TGC_SSC_TECH", "NCC_SPECIAL"] = "NDA"
+    preferred_service: Literal["Army", "Air Force", "Navy"] = "Army"
+    hometown: str = Field(default="", max_length=160)
+    current_city: str = Field(default="", max_length=160)
+    age: str = Field(default="", max_length=20)
+    education_10th: str = Field(default="", max_length=240)
+    education_12th: str = Field(default="", max_length=240)
+    graduation: str = Field(default="", max_length=320)
+    current_status: str = Field(default="", max_length=240)
+    father_occupation: str = Field(default="", max_length=200)
+    mother_occupation: str = Field(default="", max_length=200)
+    siblings: str = Field(default="", max_length=240)
+    hobbies_interests: str = Field(default="", max_length=400)
+    sports_fitness: str = Field(default="", max_length=400)
+    positions_of_responsibility: str = Field(default="", max_length=500)
+    ncc_achievements: str = Field(default="", max_length=500)
+    previous_ssb_attempts: str = Field(default="", max_length=400)
+    strengths_weaknesses: str = Field(default="", max_length=500)
+    extra_notes: str = Field(default="", max_length=800)
 
 
 class ApplyToRoleRequest(BaseModel):

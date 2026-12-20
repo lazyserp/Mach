@@ -183,6 +183,10 @@ def init_db() -> None:
         for col_name, col_def in migrations:
             if col_name not in cols:
                 conn.execute(f"ALTER TABLE interviews ADD COLUMN {col_name} {col_def}")
+
+        user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "piq_json" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN piq_json TEXT NOT NULL DEFAULT '{}'")
         conn.commit()
     except Exception:
         conn.rollback()
@@ -197,7 +201,13 @@ def create_user(email:str, password_hash: str, full_name: str, role: Literal["ca
 
     conn = _get_connection()
     try:
-        conn.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?)",(user_id,email,password_hash,full_name,role,company_name,created_at))
+        conn.execute(
+            """
+            INSERT INTO users (id, email, password_hash, full_name, role, company_name, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, email, password_hash, full_name, role, company_name, created_at),
+        )
         conn.commit()
     except Exception:
         conn.rollback()
@@ -233,6 +243,41 @@ def get_user_by_id(user_id: str) -> dict | None:
         conn.close()
 
     return dict(row) if row else None
+
+
+def get_user_piq(user_id: str) -> dict[str, Any]:
+    conn = _get_connection()
+    try:
+        row = conn.execute("SELECT piq_json FROM users WHERE id = ?", (user_id,)).fetchone()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    if not row or not row["piq_json"]:
+        return {}
+    try:
+        parsed = json.loads(row["piq_json"])
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def save_user_piq(user_id: str, piq_data: dict[str, Any]) -> dict[str, Any]:
+    conn = _get_connection()
+    try:
+        conn.execute(
+            "UPDATE users SET piq_json = ? WHERE id = ?",
+            (json.dumps(piq_data), user_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return piq_data
 
 
 def create_password_reset_token(user_id: str, token_hash: str, expires_at: str) -> str:

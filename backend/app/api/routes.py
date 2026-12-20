@@ -10,6 +10,7 @@ from app.db import database as db
 from app.modes import list_modes
 from app.schemas.interview import (
     ApplyToRoleRequest,
+    CandidatePiqPayload,
     CreateInterviewRequest,
     CreateRoleRequest,
     UpdateReviewStatusRequest,
@@ -159,6 +160,20 @@ def get_candidate_insights_endpoint(user: dict = Depends(get_current_user)):
     return db.get_candidate_insights(user["id"])
 
 
+@router.get("/api/candidate/piq")
+def get_candidate_piq_endpoint(user: dict = Depends(get_current_user)):
+    return {"piq": db.get_user_piq(user["id"])}
+
+
+@router.put("/api/candidate/piq")
+def save_candidate_piq_endpoint(
+    payload: CandidatePiqPayload,
+    user: dict = Depends(get_current_user),
+):
+    saved = db.save_user_piq(user["id"], payload.model_dump())
+    return {"piq": saved}
+
+
 @router.get("/api/interviews/{interview_id}")
 async def get_interview(interview_id: str, request: Request, wait: bool = False):
     record = db.get_interview(interview_id=interview_id)
@@ -197,6 +212,7 @@ async def get_interview(interview_id: str, request: Request, wait: bool = False)
     response = {
         "id": interview_id,
         "mode": record["mode"],
+        "interview_type": record.get("interview_type", "general"),
         "status": record["status"],
         "scoring_status": scoring_status,
         "candidate_name": record["candidate_name"],

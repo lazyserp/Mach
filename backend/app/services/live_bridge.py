@@ -259,6 +259,8 @@ def build_live_config(
     if "gemini-4-live" in settings.gemini_live_model and chosen_lang:
         speech_kwargs["language_code"] = chosen_lang
 
+    silence_ms = 1200 if interview.interview_type == "ssb" else 1800
+
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],
         speech_config=types.SpeechConfig(**speech_kwargs),
@@ -274,7 +276,7 @@ def build_live_config(
                 start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
                 end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
                 prefix_padding_ms=250,
-                silence_duration_ms=1800,
+                silence_duration_ms=silence_ms,
             )
         ),
         # Enables continuous >15 min audio sessions (required for 30-min interviews)
@@ -375,6 +377,9 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         "mach_turn_audio_bytes": 0,
         "mach_turn_started_at": None,
         "ending_for_silence": False,
+        "candidate_speaking_since": None,
+        "ssb_cutoff_count": 0,
+        "ssb_last_cutoff_at": 0.0,
     }
 
     def _reset_candidate_silence() -> None:
@@ -705,6 +710,52 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     silence_state["mach_speaking"] = False
                     silence_state["waiting_since"] = now
 
+            # 3. SSB mode only: controlled mid-answer IO cut-off if candidate rambles > 22s
+            # (Never cut off during initial CIQ rapid-fire recall turn.)
+            if interview.interview_type == "ssb" and not silence_state["mach_speaking"]:
+                cand_since = silence_state["candidate_speaking_since"]
+                max_cutoffs = 2 if duration_minutes <= 10 else 4
+                cutoff_count = int(silence_state["ssb_cutoff_count"] or 0)
+                last_cutoff = float(silence_state["ssb_last_cutoff_at"] or 0.0)
+                current_q = interview.current_question()
+                in_initial_ciq = (
+                    current_q is not None
+                    and "rapid fire" in current_q.section.lower()
+                    and interview._candidate_turns_on_current_q == 0
+                )
+                if (
+                    isinstance(cand_since, float)
+                    and not in_initial_ciq
+                    and cutoff_count < max_cutoffs
+                    and (now - cand_since) >= 22.0
+                    and (now - last_cutoff) >= 60.0
+                ):
+                    silence_state["ssb_cutoff_count"] = cutoff_count + 1
+                    silence_state["ssb_last_cutoff_at"] = now
+                    silence_state["candidate_speaking_since"] = None
+                    silence_state["mach_speaking"] = True
+                    silence_state["waiting_since"] = None
+                    try:
+                        await session.send_client_content(
+                            turns=types.Content(
+                                role="user",
+                                parts=[
+                                    types.Part(
+                                        text=(
+                                            "[System IO pacing cue: The candidate has been speaking "
+                                            "at length. Politely but firmly cut in mid-answer with "
+                                            "1 crisp sentence to challenge a specific claim or push "
+                                            "them to answer directly—do not advance to a new phase.]"
+                                        )
+                                    )
+                                ],
+                            ),
+                            turn_complete=True,
+                        )
+                    except Exception as exc:
+                        logger.warning("Failed to send SSB mid-answer cut-off: %s", exc)
+                        silence_state["mach_speaking"] = False
+
     async def run_model_loop(model_session, reconnect_event: asyncio.Event) -> None:
         nonlocal resumption_handle
         candidate_buf: list[str] = []
@@ -777,6 +828,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
 
                     if sc.input_transcription and sc.input_transcription.text:
                         _reset_candidate_silence()
+                        if silence_state["candidate_speaking_since"] is None:
+                            silence_state["candidate_speaking_since"] = time.monotonic()
                         candidate_buf.append(sc.input_transcription.text)
                         live_cand = "".join(candidate_buf).strip()
                         if live_cand:
@@ -792,6 +845,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     if sc.output_transcription and sc.output_transcription.text:
                         silence_state["mach_speaking"] = True
                         silence_state["waiting_since"] = None
+                        silence_state["candidate_speaking_since"] = None
                         await flush_turn("candidate", candidate_buf)
                         mach_buf.append(sc.output_transcription.text)
                         live_mach = "".join(mach_buf).strip()
@@ -821,6 +875,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                                 await _safe_send_bytes(websocket, part.inline_data.data)
 
                     if sc.turn_complete:
+                        silence_state["candidate_speaking_since"] = None
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
                         if ending_after_turn or silence_state["ending_for_silence"]:
