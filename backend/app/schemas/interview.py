@@ -54,33 +54,33 @@ class EvidenceReport(BaseModel):
 
 
 class CreateInterviewRequest(BaseModel):
-    job_description: str = Field(min_length=20)
-    resume_text: str = Field(min_length=20)
+    job_description: str = Field(min_length=20, max_length=20000)
+    resume_text: str = Field(min_length=20, max_length=20000)
     mode: Literal["practice", "recruiter"] = "practice"
-    candidate_name: str = ""
+    candidate_name: str = Field(default="", max_length=120)
     duration_minutes: Literal[10, 30] = 10
     interview_type: Literal["general", "technical"] = "general"
     difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
-    voice_name: str = "Kore"
-    language_code: str = "en-IN"
+    voice_name: str = Field(default="Kore", max_length=64)
+    language_code: str = Field(default="en-IN", max_length=16)
     additional_notes: str = Field(default="", max_length=1500)
 
 
 class CreateRoleRequest(BaseModel):
     title: str = Field(min_length=2, max_length=160)
-    job_description: str = Field(min_length=20)
+    job_description: str = Field(min_length=20, max_length=20000)
     duration_minutes: Literal[10, 30] = 10
     interview_type: Literal["general", "technical"] = "general"
     difficulty: Literal["foundational", "standard", "bar_raiser"] = "standard"
-    voice_name: str = "Kore"
-    language_code: str = "en-IN"
+    voice_name: str = Field(default="Kore", max_length=64)
+    language_code: str = Field(default="en-IN", max_length=16)
     additional_notes: str = Field(default="", max_length=1500)
 
 
 class ApplyToRoleRequest(BaseModel):
     candidate_name: str = Field(min_length=1, max_length=120)
     candidate_email: str = Field(min_length=3, max_length=160)
-    resume_text: str = Field(min_length=20)
+    resume_text: str = Field(min_length=20, max_length=20000)
 
 
 class UpdateReviewStatusRequest(BaseModel):

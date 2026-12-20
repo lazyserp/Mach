@@ -25,7 +25,7 @@ def _set_auth_cookie(response: Response, user_id: str , role: str) -> None:
         key=COOKIE_NAME,
         value=token,
         httponly=True,
-        samesite="none" if settings.cookie_secure else "lax",
+        samesite="lax",
         secure=settings.cookie_secure,
         max_age=60 * 60 * 24 * 7,
         path="/",
@@ -78,7 +78,7 @@ def logout(response: Response):
     response.delete_cookie(
         key=COOKIE_NAME,
         path="/",
-        samesite="none" if settings.cookie_secure else "lax",
+        samesite="lax",
         secure=settings.cookie_secure,
     )
     return {"status": "logged_out"}

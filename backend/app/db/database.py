@@ -572,6 +572,25 @@ def get_role_by_token(token: str) -> dict | None:
     return dict(row) if row else None
 
 
+def has_completed_interview_for_role_email(role_id: str, candidate_email: str) -> bool:
+    email = candidate_email.strip().lower()
+    if not email:
+        return False
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT 1 FROM interviews
+            WHERE role_id = ? AND candidate_email = ? AND status = 'completed'
+            LIMIT 1
+            """,
+            (role_id, email),
+        ).fetchone()
+    finally:
+        conn.close()
+    return row is not None
+
+
 def get_role_with_applicants(role_id: str, user_id: str) -> dict | None:
     conn = _get_connection()
     try:

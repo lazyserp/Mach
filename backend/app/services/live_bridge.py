@@ -6,7 +6,9 @@ from fastapi import WebSocket, WebSocketDisconnect
 from google import genai
 from google.genai import types
 
+from app.api.auth import COOKIE_NAME
 from app.core.config import settings
+from app.core.security import decode_access_token
 from app.db import database as db
 from app.schemas.interview import InterviewPlan
 from app.services.interviewer import InterviewSession
@@ -16,6 +18,21 @@ logger = logging.getLogger("mach.live_bridge")
 
 # Keep strong references to background scoring tasks so asyncio never garbage-collects them early
 _background_scoring_tasks: set[asyncio.Task] = set()
+# Prevent concurrent WebSocket sessions on the same interview_id
+_active_interview_sessions: set[str] = set()
+MAX_WS_TEXT_CHARS = 200_000
+
+
+def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
+    origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
+    if not origin:
+        return True
+    allowed = {o.rstrip("/") for o in settings.cors_origins}
+    host = (websocket.headers.get("host") or "").strip()
+    if host:
+        allowed.add(f"https://{host}")
+        allowed.add(f"http://{host}")
+    return origin in allowed
 
 
 async def _run_background_scoring(
@@ -167,15 +184,38 @@ async def _safe_send_bytes(websocket: WebSocket, data: bytes) -> None:
 
 
 async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> None:
+    if not _is_allowed_ws_origin(websocket):
+        await websocket.close(code=4403, reason="Origin not allowed")
+        return
+
     record = db.get_interview(interview_id)
     if not record:
         await websocket.close(code=4404, reason="No Interview Found")
+        return
+
+    if record.get("status") == "completed":
+        await websocket.close(code=4409, reason="Interview already completed")
+        return
+
+    if record.get("mode") == "practice":
+        token = websocket.cookies.get(COOKIE_NAME)
+        decoded = decode_access_token(token) if token else None
+        if not decoded:
+            await websocket.close(code=4401, reason="Authentication required")
+            return
+        if record.get("created_by_user_id") and decoded.get("sub") != record["created_by_user_id"]:
+            await websocket.close(code=4403, reason="Access denied")
+            return
+
+    if interview_id in _active_interview_sessions:
+        await websocket.close(code=4409, reason="Interview already in progress")
         return
 
     if not settings.gemini_api_key:
         await websocket.close(code=1011, reason="Server missing GEMINI_API_KEY")
         return
 
+    _active_interview_sessions.add(interview_id)
     await websocket.accept()
 
     plan = InterviewPlan.model_validate(record["plan"])
@@ -257,7 +297,15 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                             # Upstream may be reconnecting via session resumption; drop frame safely
                             pass
                 elif msg.get("text"):
-                    event = json.loads(msg["text"])
+                    raw_text = msg["text"]
+                    if len(raw_text) > MAX_WS_TEXT_CHARS:
+                        continue
+                    try:
+                        event = json.loads(raw_text)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(event, dict):
+                        continue
                     if event.get("type") == "end_call":
                         interview.end_interview("Candidate ended the call")
                         stop_event.set()
@@ -533,6 +581,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
 
             break
     finally:
+        _active_interview_sessions.discard(interview_id)
         stop_event.set()
         for t in (browser_task, timer_task):
             if not t.done():

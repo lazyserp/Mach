@@ -1,8 +1,11 @@
 import asyncio
+import time
+from collections import defaultdict
 
-from fastapi import APIRouter, HTTPException, Response, WebSocket, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, WebSocket
 
 from app.core.config import settings
+from app.core.security import decode_access_token
 from app.db import database as db
 from app.modes import list_modes
 from app.schemas.interview import (
@@ -16,10 +19,45 @@ from app.services.llm import UpstreamModelBusyError
 from app.services.planner import generate_interview_plan
 from app.services.proctor import build_proctor_report
 from app.services.storage import is_r2_configured, load_proctor_snapshot_image
-from app.api.auth import get_current_user
-from app.services.resume_parser import extract_resume_text
+from app.api.auth import COOKIE_NAME, get_current_user
+from app.services.resume_parser import MAX_FILE_BYTES, extract_resume_text
 
 router = APIRouter()
+
+# Lightweight per-IP sliding-window rate limiter for public endpoints
+_rate_buckets: dict[str, list[float]] = defaultdict(list)
+
+
+def _client_ip(request: Request) -> str:
+    return (
+        request.headers.get("cf-connecting-ip")
+        or (request.client.host if request.client else "")
+        or "unknown"
+    )
+
+
+def _enforce_rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
+    now = time.monotonic()
+    cutoff = now - window_sec
+    bucket = [t for t in _rate_buckets[key] if t > cutoff]
+    if len(bucket) >= limit:
+        _rate_buckets[key] = bucket
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a moment and try again.",
+        )
+    bucket.append(now)
+    _rate_buckets[key] = bucket
+
+
+async def _read_bounded_upload(file: UploadFile) -> bytes:
+    content = await file.read(MAX_FILE_BYTES + 1)
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="File is too large. Please upload a file under 5 MB.",
+        )
+    return content
 
 
 @router.get("/health")
@@ -38,10 +76,10 @@ def get_interview_modes():
     return {"modes": list_modes()}
 
 @router.post("/api/resume/parse")
-async def parse_resume_endpoint(file: UploadFile = File(...), user: dict= Depends(get_current_user)):
-    content = await file.read()
+async def parse_resume_endpoint(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    content = await _read_bounded_upload(file)
     try:
-        text = await asyncio.to_thread(extract_resume_text,file.filename or "",content)
+        text = await asyncio.to_thread(extract_resume_text, file.filename or "", content)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -119,10 +157,18 @@ def get_candidate_insights_endpoint(user: dict = Depends(get_current_user)):
 
 
 @router.get("/api/interviews/{interview_id}")
-def get_interview(interview_id: str):
+def get_interview(interview_id: str, request: Request):
     record = db.get_interview(interview_id=interview_id)
     if not record:
         raise HTTPException(status_code=404, detail="Interview Not Found")
+
+    if record["mode"] == "practice":
+        token = request.cookies.get(COOKIE_NAME)
+        decoded = decode_access_token(token) if token else None
+        if not decoded:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if record.get("created_by_user_id") and decoded.get("sub") != record["created_by_user_id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
 
     response = {
         "id": interview_id,
@@ -273,11 +319,16 @@ def get_public_role_endpoint(role_token: str):
 
 
 @router.post("/api/apply/{role_token}/parse-resume")
-async def parse_public_role_resume(role_token: str, file: UploadFile = File(...)):
+async def parse_public_role_resume(
+    role_token: str,
+    request: Request,
+    file: UploadFile = File(...),
+):
+    _enforce_rate_limit(f"parse:{_client_ip(request)}", limit=10, window_sec=60)
     if not db.get_role_by_token(role_token):
         raise HTTPException(status_code=404, detail="Role link not found")
 
-    content = await file.read()
+    content = await _read_bounded_upload(file)
     try:
         text = await asyncio.to_thread(extract_resume_text, file.filename or "", content)
     except ValueError as exc:
@@ -287,10 +338,21 @@ async def parse_public_role_resume(role_token: str, file: UploadFile = File(...)
 
 
 @router.post("/api/apply/{role_token}/start", status_code=201)
-async def start_role_application_endpoint(role_token: str, payload: ApplyToRoleRequest):
+async def start_role_application_endpoint(
+    role_token: str,
+    payload: ApplyToRoleRequest,
+    request: Request,
+):
+    _enforce_rate_limit(f"apply:{_client_ip(request)}", limit=5, window_sec=60)
     role = db.get_role_by_token(role_token)
     if not role:
         raise HTTPException(status_code=404, detail="Role link not found")
+
+    if db.has_completed_interview_for_role_email(role["id"], payload.candidate_email):
+        raise HTTPException(
+            status_code=409,
+            detail="An interview for this role has already been completed with this email address.",
+        )
 
     try:
         plan = await asyncio.to_thread(

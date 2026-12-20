@@ -19,7 +19,7 @@ export interface Env {
 
 export class MachBackendContainer extends Container<Env> {
   defaultPort = 8000;
-  sleepAfter = "2m";
+  sleepAfter = "10m";
 
   constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
     super(ctx, env);
