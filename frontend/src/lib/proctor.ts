@@ -77,22 +77,70 @@ async function getFaceLandmarker(): Promise<FaceLandmarker | null> {
 }
 
 export async function requestCameraStream(deviceId?: string): Promise<MediaStream> {
-  const videoConstraints: MediaTrackConstraints = deviceId
-    ? {
-        deviceId: { exact: deviceId },
-        width: { ideal: 640 },
-        height: { ideal: 360 },
-      }
-    : {
-        width: { ideal: 640 },
-        height: { ideal: 360 },
-        facingMode: 'user',
-      };
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('Camera API is not available in this browser context (HTTPS required).');
+  }
 
-  return navigator.mediaDevices.getUserMedia({
-    video: videoConstraints,
-    audio: false,
-  });
+  const attempts: MediaStreamConstraints[] = deviceId
+    ? [
+        {
+          video: { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false,
+        },
+        {
+          video: { deviceId: { exact: deviceId } },
+          audio: false,
+        },
+        {
+          video: { deviceId: { ideal: deviceId } },
+          audio: false,
+        },
+        { video: true, audio: false },
+      ]
+    : [
+        {
+          video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' },
+          audio: false,
+        },
+        { video: true, audio: false },
+      ];
+
+  let lastError: unknown;
+  for (const constraints of attempts) {
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      lastError = err;
+      const name = err instanceof DOMException ? err.name : '';
+      // If user explicitly denied permission, don't retry further
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        throw err;
+      }
+      // Small backoff on Windows hardware lock before next fallback attempt
+      if (name === 'NotReadableError' || name === 'AbortError') {
+        await new Promise((r) => window.setTimeout(r, 180));
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Could not access camera');
+}
+
+export function describeCameraError(err: unknown): string {
+  const name = err instanceof DOMException ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Camera permission is blocked in Chrome. Click the camera/tune icon in the address bar → Allow Camera, then click Enable Camera.';
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return 'Your camera is currently in use by another app (such as OBS, Zoom, or another tab). Close it and click Enable Camera.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'No camera was detected on this device. Connect a webcam and click Enable Camera.';
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return 'Could not start camera. Check browser permissions and click Enable Camera.';
 }
 
 export async function listVideoInputDevices(): Promise<MediaDeviceInfo[]> {

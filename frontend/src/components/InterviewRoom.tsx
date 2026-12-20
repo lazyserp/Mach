@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getInterviewWsUrl } from '../lib/api';
 import { MicRecorder, PcmAudioPlayer } from '../lib/audio';
 import {
+  describeCameraError,
   exitBrowserFullscreen,
   listVideoInputDevices,
   ProctorEngine,
@@ -62,6 +63,7 @@ export default function InterviewRoom({
   onEnded,
 }: InterviewRoomProps) {
   const [phase, setPhase] = useState<'precheck' | 'interview'>('precheck');
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [cameraRequesting, setCameraRequesting] = useState(true);
@@ -101,6 +103,7 @@ export default function InterviewRoom({
   const machSpeakingRef = useRef(false);
   const machThinkingRef = useRef(false);
   const noticeTimerRef = useRef<number | null>(null);
+  const cameraRequestIdRef = useRef(0);
   const onEndedRef = useRef(onEnded);
 
   onEndedRef.current = onEnded;
@@ -118,23 +121,33 @@ export default function InterviewRoom({
   }
 
   async function initPrecheckCamera(deviceId?: string) {
+    const reqId = ++cameraRequestIdRef.current;
     setCameraRequesting(true);
     setCameraError('');
     try {
       if (cameraStreamRef.current) {
         cameraStreamRef.current.getTracks().forEach((t) => t.stop());
         cameraStreamRef.current = null;
+        setCameraStream(null);
+        // Give Windows camera drivers a brief moment to release the device handle
+        await new Promise((r) => window.setTimeout(r, 150));
       }
+      if (reqId !== cameraRequestIdRef.current) return;
+
       const stream = await requestCameraStream(deviceId || undefined);
-      cameraStreamRef.current = stream;
-      if (previewVideoRef.current) {
-        previewVideoRef.current.srcObject = stream;
-        await previewVideoRef.current.play().catch(() => {});
+      if (reqId !== cameraRequestIdRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
+
+      cameraStreamRef.current = stream;
+      setCameraStream(stream);
 
       const activeTrack = stream.getVideoTracks()[0];
       const activeId = activeTrack?.getSettings()?.deviceId || deviceId || '';
       const devices = await listVideoInputDevices();
+      if (reqId !== cameraRequestIdRef.current) return;
+
       setVideoDevices(devices);
       if (activeId) {
         setSelectedDeviceId(activeId);
@@ -142,54 +155,42 @@ export default function InterviewRoom({
         setSelectedDeviceId(devices[0].deviceId);
       }
       setCameraReady(true);
-    } catch {
+    } catch (err) {
+      if (reqId !== cameraRequestIdRef.current) return;
       setCameraReady(false);
-      setCameraError(
-        'Camera access is required for proctored interviews. Please allow camera permission in Chrome and try again.',
-      );
+      setCameraStream(null);
+      setCameraError(describeCameraError(err));
+      // Still enumerate devices so user can see if any cameras are detected
+      void listVideoInputDevices().then((devices) => {
+        if (reqId === cameraRequestIdRef.current) setVideoDevices(devices);
+      });
     } finally {
-      setCameraRequesting(false);
+      if (reqId === cameraRequestIdRef.current) {
+        setCameraRequesting(false);
+      }
     }
   }
 
-  // Acquire webcam during pre-check (triggers Chrome's permission prompt if not yet granted)
+  // Bind active MediaStream to the preview <video> element reliably across renders
+  useEffect(() => {
+    if (phase !== 'precheck') return;
+    const videoEl = previewVideoRef.current;
+    if (!videoEl) return;
+
+    if (cameraStream) {
+      videoEl.srcObject = cameraStream;
+      void videoEl.play().catch(() => {});
+    } else {
+      videoEl.srcObject = null;
+    }
+  }, [cameraStream, phase]);
+
+  // Acquire webcam during pre-check (serialized via cameraRequestIdRef so StrictMode never collides)
   useEffect(() => {
     if (phase !== 'precheck') return;
     let active = true;
 
-    async function setup() {
-      setCameraRequesting(true);
-      setCameraError('');
-      try {
-        const stream = await requestCameraStream();
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        cameraStreamRef.current = stream;
-        if (previewVideoRef.current) {
-          previewVideoRef.current.srcObject = stream;
-          await previewVideoRef.current.play().catch(() => {});
-        }
-        const activeTrack = stream.getVideoTracks()[0];
-        const activeId = activeTrack?.getSettings()?.deviceId || '';
-        const devices = await listVideoInputDevices();
-        if (active) {
-          setVideoDevices(devices);
-          setSelectedDeviceId(activeId || devices[0]?.deviceId || '');
-          setCameraReady(true);
-        }
-      } catch {
-        if (active) {
-          setCameraReady(false);
-          setCameraError(
-            'Camera access is required for proctored interviews. Click "Enable Camera" to allow access in Chrome.',
-          );
-        }
-      } finally {
-        if (active) setCameraRequesting(false);
-      }
-    }
+    void initPrecheckCamera();
 
     function handleDeviceChange() {
       void listVideoInputDevices().then((devices) => {
@@ -197,13 +198,14 @@ export default function InterviewRoom({
       });
     }
 
-    void setup();
     navigator.mediaDevices?.addEventListener?.('devicechange', handleDeviceChange);
 
     return () => {
       active = false;
+      cameraRequestIdRef.current += 1;
       navigator.mediaDevices?.removeEventListener?.('devicechange', handleDeviceChange);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   // Ensure camera tracks & timers are always released if component unmounts
@@ -517,6 +519,9 @@ export default function InterviewRoom({
                     autoPlay
                     playsInline
                     muted
+                    onLoadedMetadata={(e) => {
+                      void e.currentTarget.play().catch(() => {});
+                    }}
                   />
                   <div className={`precheck-cam-badge ${cameraReady ? 'ok' : 'warn'}`}>
                     <span className="cam-dot" />
@@ -552,6 +557,15 @@ export default function InterviewRoom({
                         </option>
                       ))}
                     </select>
+                    <button
+                      type="button"
+                      className="precheck-refresh-btn"
+                      title="Refresh camera list"
+                      disabled={cameraRequesting}
+                      onClick={() => void initPrecheckCamera()}
+                    >
+                      ↻
+                    </button>
                   </div>
                 )}
               </div>
@@ -601,7 +615,7 @@ export default function InterviewRoom({
                       type="button"
                       className="btn-primary precheck-start-btn"
                       disabled={cameraRequesting}
-                      onClick={() => void initPrecheckCamera(selectedDeviceId || undefined)}
+                      onClick={() => void initPrecheckCamera()}
                     >
                       <span>{cameraRequesting ? 'Requesting Camera...' : 'Enable Camera'}</span>
                     </button>

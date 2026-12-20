@@ -4379,3 +4379,27 @@ button:hover:not(:disabled) .arrow-nudge {
 .precheck-camera-select:focus {
   border-color: var(--pink-bloom);
 }
+
+.precheck-refresh-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--dark-border-hi);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--dark-text);
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.precheck-refresh-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.precheck-refresh-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
