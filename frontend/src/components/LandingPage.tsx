@@ -27,9 +27,9 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
     id: 'technical',
     label: 'Technical',
     roleTitle: 'Backend Engineer',
-    duration: '10 mins · Bar Raiser',
-    proctorStatus: 'Proctored · Single Face · Gaze OK',
-    verdict: 'Strong Hire · 88%',
+    duration: '10 min, Bar Raiser',
+    proctorStatus: 'Camera and focus verified',
+    verdict: 'Strong Hire (88%)',
     score: '8.4 / 10',
     turns: [
       {
@@ -60,9 +60,9 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
     id: 'general',
     label: 'Product and Ops',
     roleTitle: 'Product Manager',
-    duration: '30 mins · Standard',
-    proctorStatus: 'Proctored · Single Face · Gaze OK',
-    verdict: 'Hire · 82%',
+    duration: '30 min, Standard',
+    proctorStatus: 'Camera and focus verified',
+    verdict: 'Hire (82%)',
     score: '7.9 / 10',
     turns: [
       {
@@ -93,9 +93,9 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
     id: 'leadership',
     label: 'Leadership',
     roleTitle: 'Engineering Manager',
-    duration: '30 mins · Bar Raiser',
-    proctorStatus: 'Proctored · Single Face · Gaze OK',
-    verdict: 'Strong Hire · 85%',
+    duration: '30 min, Bar Raiser',
+    proctorStatus: 'Camera and focus verified',
+    verdict: 'Strong Hire (85%)',
     score: '8.2 / 10',
     turns: [
       {
@@ -123,8 +123,6 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
     proctorNote: 'Resume leadership claims verified with concrete metrics and zero integrity flags.',
   },
 };
-
-const WAVE_HEIGHTS = [12, 22, 16, 28, 18, 30, 24, 14, 26, 20, 12, 24, 18, 14];
 
 const TAGLINE_WORDS =
   'Every candidate gets a fair, probing voice conversation. Every hiring team gets verified signal in minutes, not weeks.'.split(
@@ -341,11 +339,6 @@ export default function LandingPage({ user }: LandingPageProps) {
         <section className="lp-hero">
           <div className="lp-container">
             <div className="lp-hero-copy">
-              <div className="lp-eyebrow lp-caption-4">
-                <span className="lp-eyebrow-dot" aria-hidden="true" />
-                <span>Live voice AI interviewer for modern hiring teams</span>
-              </div>
-
               <h1 className="lp-heading-1 lp-hero-title">
                 Voice interviews that
                 <br />
@@ -360,11 +353,10 @@ export default function LandingPage({ user }: LandingPageProps) {
 
               <div className="lp-hero-cta-row">
                 <Link to={primaryHref} className="lp-btn-primary lp-button-md">
-                  <span>{primaryLabel}</span>
-                  <span aria-hidden="true">→</span>
+                  {primaryLabel}
                 </Link>
                 <p className="lp-caption-2 lp-proof-line">
-                  Free pilot access · No credit card required · Ready in under two minutes
+                  Free pilot for early teams. No credit card required.
                 </p>
               </div>
             </div>
@@ -392,10 +384,7 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </div>
 
                 <div className="lp-console-badges">
-                  <span className="lp-status-chip lp-caption-4 lp-mono">
-                    <span className="lp-dot-live" aria-hidden="true" />
-                    {demo.proctorStatus}
-                  </span>
+                  <span className="lp-status-chip lp-caption-4">{demo.proctorStatus}</span>
                   <span className="lp-status-chip lp-caption-4 lp-mono">{demo.duration}</span>
                 </div>
               </div>
@@ -405,20 +394,14 @@ export default function LandingPage({ user }: LandingPageProps) {
                 <div className="lp-console-panel">
                   <div className="lp-wave-stage">
                     <div>
-                      <p className="lp-caption-3" style={{ color: 'var(--lp-text-muted)' }}>
-                        LIVE VOICE SESSION
+                      <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                        Live transcript
                       </p>
                       <p className="lp-title-3">{demo.roleTitle}</p>
                     </div>
-                    <div className="lp-wave-bars" aria-hidden="true">
-                      {WAVE_HEIGHTS.map((h, idx) => (
-                        <span
-                          key={idx}
-                          className="lp-wave-bar"
-                          style={{ height: `${h}px`, animationDelay: `${idx * 80}ms` }}
-                        />
-                      ))}
-                    </div>
+                    <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-text-muted)' }}>
+                      Voice active
+                    </span>
                   </div>
 
                   <div className="lp-transcript-list">
@@ -489,7 +472,6 @@ export default function LandingPage({ user }: LandingPageProps) {
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">Why Mach</p>
                 <h2 className="lp-heading-2">
                   Stop spending ten hours a week repeating the same screening call
                 </h2>
@@ -501,8 +483,8 @@ export default function LandingPage({ user }: LandingPageProps) {
 
               <div className="lp-compare-grid">
                 <article className="lp-card">
-                  <p className="lp-caption-3" style={{ color: 'var(--lp-text-muted)' }}>
-                    MANUAL FIRST ROUND SCREENS
+                  <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Manual first round screens
                   </p>
                   <h3 className="lp-heading-5">Slow, inconsistent, and easy to game</h3>
                   <ul className="lp-check-list">
@@ -519,8 +501,8 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-card lp-card-highlight">
-                  <p className="lp-caption-3" style={{ color: 'var(--lp-accent)' }}>
-                    WITH MACH
+                  <p className="lp-caption-4" style={{ color: '#ffffff' }}>
+                    With Mach
                   </p>
                   <h3 className="lp-heading-5">Probing voice interviews with verified evidence</h3>
                   <ul className="lp-check-list">
@@ -545,19 +527,11 @@ export default function LandingPage({ user }: LandingPageProps) {
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">Core capabilities</p>
                 <h2 className="lp-heading-2">Built for signal, not scripted Q and A</h2>
               </div>
 
               <div className="lp-benefits-grid">
                 <article className="lp-benefit-card">
-                  <span className="lp-icon-box" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                      <line x1="12" y1="19" x2="12" y2="22" />
-                    </svg>
-                  </span>
                   <h3 className="lp-heading-5">Natural live voice conversations</h3>
                   <p className="lp-body-6 lp-benefit-desc">
                     Candidates speak, pause to think, and interrupt naturally over low latency audio
@@ -566,12 +540,6 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-benefit-card">
-                  <span className="lp-icon-box" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                  </span>
                   <h3 className="lp-heading-5">Deep probing on every resume claim</h3>
                   <p className="lp-body-6 lp-benefit-desc">
                     Mach reads the job description and candidate resume, calibrates to Foundational,
@@ -580,11 +548,6 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-benefit-card">
-                  <span className="lp-icon-box" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-                    </svg>
-                  </span>
                   <h3 className="lp-heading-5">Live AI proctoring and verbal callouts</h3>
                   <p className="lp-body-6 lp-benefit-desc">
                     Detects tab switches, multiple faces, camera coverage, and gaze drift in real
@@ -593,14 +556,6 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-benefit-card">
-                  <span className="lp-icon-box" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-                      <polyline points="14 2 14 8 20 8" />
-                      <line x1="8" y1="13" x2="16" y2="13" />
-                      <line x1="8" y1="17" x2="13" y2="17" />
-                    </svg>
-                  </span>
                   <h3 className="lp-heading-5">Instant downloadable PDF dossiers</h3>
                   <p className="lp-body-6 lp-benefit-desc">
                     Every completed session generates calibrated rubric scores, strengths and gaps
@@ -620,14 +575,15 @@ export default function LandingPage({ user }: LandingPageProps) {
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">How it works</p>
                 <h2 className="lp-heading-2">From role setup to shortlisted candidates in three steps</h2>
               </div>
 
               <div className="lp-steps-grid">
                 <article className="lp-step-card">
-                  <span className="lp-caption-3 lp-mono lp-step-num">01</span>
-                  <h3 className="lp-title-2">Create one link or practice session</h3>
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 1
+                  </span>
+                  <h3 className="lp-title-2">Create one link per role</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
                     Paste your job description, pick 10 or 30 minutes, set the difficulty bar, and
                     share one reusable apply link with every applicant.
@@ -635,7 +591,9 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-step-card">
-                  <span className="lp-caption-3 lp-mono lp-step-num">02</span>
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 2
+                  </span>
                   <h3 className="lp-title-2">Candidates speak live with Mach</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
                     Applicants verify camera and mic, enter fullscreen, and complete a dynamic voice
@@ -644,7 +602,9 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-step-card">
-                  <span className="lp-caption-3 lp-mono lp-step-num">03</span>
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 3
+                  </span>
                   <h3 className="lp-title-2">Review verified dossiers and shortlist</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
                     Inspect calibrated scores, verbatim quotes, integrity telemetry, and export the
@@ -661,14 +621,13 @@ export default function LandingPage({ user }: LandingPageProps) {
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">Hiring tracks</p>
                 <h2 className="lp-heading-2">One voice engine calibrated for every role on your team</h2>
               </div>
 
               <div className="lp-modes-grid">
                 <article className="lp-step-card">
-                  <p className="lp-caption-3" style={{ color: 'var(--lp-text-muted)' }}>
-                    ENGINEERING
+                  <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Engineering
                   </p>
                   <h3 className="lp-title-2">Technical screening</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
@@ -678,8 +637,8 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-step-card">
-                  <p className="lp-caption-3" style={{ color: 'var(--lp-text-muted)' }}>
-                    PRODUCT AND OPS
+                  <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Product and Ops
                   </p>
                   <h3 className="lp-title-2">General hiring</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
@@ -689,8 +648,8 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </article>
 
                 <article className="lp-step-card">
-                  <p className="lp-caption-3" style={{ color: 'var(--lp-accent)' }}>
-                    SENIOR ROLES
+                  <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Senior roles
                   </p>
                   <h3 className="lp-title-2">Bar Raiser depth</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
@@ -712,12 +671,10 @@ export default function LandingPage({ user }: LandingPageProps) {
                   Hear how candidates actually think before you book the panel
                 </h2>
                 <p className="lp-body-3" style={{ maxWidth: 560, color: 'var(--lp-text-soft)' }}>
-                  Join the free pilot program or run a practice interview right now. No credit card
-                  required, cancel anytime.
+                  Join the free pilot program right now. No credit card required, cancel anytime.
                 </p>
                 <Link to={primaryHref} className="lp-btn-primary lp-button-md">
-                  <span>{primaryLabel}</span>
-                  <span aria-hidden="true">→</span>
+                  {primaryLabel}
                 </Link>
               </div>
             </RevealBlock>
