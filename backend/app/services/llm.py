@@ -58,17 +58,29 @@ def generate_json(prompt: str, schema: type[T], model: str | None = None) -> T:
     primary_model = model or settings.gemini_planner_model
     fallback_model = settings.gemini_planner_fallback_model
 
-    # Try primary model twice (with short backoff), then seamlessly fall back if still 503/busy
+    # Try primary model 5 times with progressive backoff on transient 503/429 errors,
+    # then fall back to gemini-3.5-flash-lite (2 attempts) if primary stays unavailable.
     attempt_plan: list[tuple[str, float]] = [
         (primary_model, 0.0),
-        (primary_model, 1.5),
+        (primary_model, 1.0),
+        (primary_model, 2.0),
+        (primary_model, 3.0),
+        (primary_model, 4.0),
     ]
     if fallback_model and fallback_model != primary_model:
-        attempt_plan.append((fallback_model, 0.5))
+        attempt_plan.extend(
+            [
+                (fallback_model, 0.5),
+                (fallback_model, 1.5),
+            ]
+        )
 
     last_exc: Exception | None = None
+    skip_model: str | None = None
 
     for idx, (target_model, delay_sec) in enumerate(attempt_plan):
+        if skip_model == target_model:
+            continue
         if delay_sec > 0:
             time.sleep(delay_sec)
         try:
@@ -95,9 +107,9 @@ def generate_json(prompt: str, schema: type[T], model: str | None = None) -> T:
                 transient,
                 exc,
             )
-            if not transient and idx + 1 < len(attempt_plan) and attempt_plan[idx + 1][0] == target_model:
-                # Non-transient error (e.g. schema/auth) — skip duplicate retry on same model
-                continue
+            if not transient:
+                # Non-transient error (e.g. 404/schema/auth) — stop retrying this model and move to fallback
+                skip_model = target_model
 
     if last_exc and _is_transient_error(last_exc):
         raise UpstreamModelBusyError(

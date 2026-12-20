@@ -21,7 +21,7 @@ class Settings:
     )
     gemini_planner_fallback_model: str = field(
         default_factory=lambda: os.getenv(
-            "GEMINI_PLANNER_FALLBACK_MODEL", "gemini-2.5-flash"
+            "GEMINI_PLANNER_FALLBACK_MODEL", "gemini-3.5-flash-lite"
         ).removeprefix("models/")
     )
     gemini_live_model: str = field(
