@@ -1,17 +1,17 @@
 /* === Mach Landing Page — Strict Dark Editorial System === */
 
 .lp-root {
-  --lp-bg: #000000;
-  --lp-surface-1: #181818;
-  --lp-surface-2: #1f1f1f;
-  --lp-surface-3: #272727;
-  --lp-surface-4: #313131;
-  --lp-text: #ffffff;
-  --lp-text-soft: #b8b8b8;
-  --lp-text-muted: #8a8a8a;
-  --lp-border: rgba(255, 255, 255, 0.1);
-  --lp-border-hi: rgba(255, 255, 255, 0.22);
-  --lp-accent: #c93769;
+  --lp-bg: #09040a;
+  --lp-surface-1: #140e17;
+  --lp-surface-2: #1d1421;
+  --lp-surface-3: #271b2d;
+  --lp-surface-4: #312238;
+  --lp-text: #faf6f9;
+  --lp-text-soft: rgba(246, 242, 246, 0.78);
+  --lp-text-muted: #a698a5;
+  --lp-border: rgba(246, 242, 246, 0.11);
+  --lp-border-hi: rgba(227, 141, 169, 0.28);
+  --lp-accent: #e38da9;
   --lp-green: #22c55e;
   --lp-amber: #f59e0b;
   --lp-curve: cubic-bezier(0.22, 1, 0.36, 1);
@@ -214,10 +214,10 @@
   gap: 24px;
   padding: 8px 16px;
   border-radius: 16px;
-  background: rgba(24, 24, 24, 0.82);
+  background: rgba(15, 8, 18, 0.78);
   border: 1px solid var(--lp-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .lp-nav-brand {
@@ -392,9 +392,50 @@
   transform: scale(0.98);
 }
 
-/* === Hero Section (B5) === */
+/* === Hero Section (Login Screen Grainient: Obsidian -> Plum -> Crimson -> Rose) === */
 .lp-hero {
-  padding: 144px 0 80px;
+  position: relative;
+  overflow: hidden;
+  padding: 144px 0 88px;
+  background-color: var(--obsidian);
+  background-image:
+    radial-gradient(105% 70% at 10% 6%, #070309 0%, rgba(11, 5, 16, 0.94) 40%, transparent 74%),
+    radial-gradient(95% 75% at 88% 12%, rgba(56, 16, 78, 0.88) 0%, rgba(44, 12, 56, 0.45) 48%, transparent 78%),
+    radial-gradient(92% 72% at 28% 54%, rgba(162, 23, 66, 0.92) 0%, rgba(110, 14, 48, 0.54) 46%, transparent 78%),
+    radial-gradient(88% 68% at 78% 64%, rgba(214, 72, 122, 0.84) 0%, rgba(186, 44, 96, 0.38) 50%, transparent 80%),
+    linear-gradient(
+      172deg,
+      #09040b 0%,
+      #1d0924 24%,
+      #4a1036 48%,
+      #9e193d 68%,
+      #2a0d30 88%,
+      #09040a 100%
+    );
+}
+
+.lp-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain-svg);
+  background-size: 210px 210px;
+  opacity: 0.24;
+  mix-blend-mode: overlay;
+}
+
+.lp-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 62%, #09040a 100%);
+}
+
+.lp-hero > .lp-container {
+  position: relative;
+  z-index: 2;
 }
 
 .lp-hero-copy {
@@ -405,35 +446,15 @@
   gap: 24px;
 }
 
-.lp-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  background: var(--lp-surface-1);
-  border: 1px solid var(--lp-border);
-  color: var(--lp-text-soft);
-}
-
-.lp-eyebrow-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--lp-accent);
-}
-
 .lp-hero-title {
   max-width: 680px;
-  background: linear-gradient(90deg, #ffffff 0%, #9b9b9b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #fbf7fa;
+  text-shadow: 0 2px 24px rgba(10, 3, 14, 0.32);
 }
 
 .lp-hero-sub {
   max-width: 680px;
-  color: var(--lp-text-soft);
+  color: rgba(250, 246, 249, 0.86);
 }
 
 .lp-hero-cta-row {
@@ -444,16 +465,19 @@
 }
 
 .lp-proof-line {
-  color: var(--lp-text-muted);
+  color: rgba(250, 246, 249, 0.72);
 }
 
-/* === Interactive Hero Console (Alex / Chakra Inspired) === */
+/* === Interactive Hero Console === */
 .lp-console-shell {
   margin-top: 64px;
   padding: 16px;
   border-radius: 24px;
-  background: var(--lp-surface-1);
-  border: 1px solid var(--lp-border);
+  background: rgba(14, 9, 17, 0.84);
+  border: 1px solid rgba(246, 242, 246, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 24px 60px rgba(7, 3, 9, 0.48);
 }
 
 .lp-console-topbar {
@@ -702,8 +726,30 @@
 }
 
 .lp-card-highlight {
-  background: var(--lp-surface-2);
-  border-color: var(--lp-border-hi);
+  position: relative;
+  overflow: hidden;
+  background-color: var(--dark-bg);
+  background-image:
+    radial-gradient(95% 85% at 92% 96%, rgba(212, 74, 124, 0.42) 0%, rgba(140, 22, 66, 0.28) 36%, rgba(62, 18, 86, 0.2) 62%, transparent 82%),
+    radial-gradient(75% 75% at 15% 100%, rgba(74, 24, 110, 0.32) 0%, transparent 72%),
+    linear-gradient(145deg, #0d0810 0%, #140c17 65%, #230f22 100%);
+  border-color: rgba(227, 141, 169, 0.24);
+}
+
+.lp-card-highlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain-svg);
+  background-size: 180px 180px;
+  opacity: 0.2;
+  mix-blend-mode: soft-light;
+}
+
+.lp-card-highlight > * {
+  position: relative;
+  z-index: 1;
 }
 
 .lp-check-list {
@@ -859,17 +905,39 @@
   color: var(--lp-text-soft);
 }
 
-/* === Final CTA === */
+/* === Final CTA (Login Screen Grainient) === */
 .lp-final-cta {
+  position: relative;
+  overflow: hidden;
   padding: 64px 32px;
   border-radius: 24px;
-  background: var(--lp-surface-1);
-  border: 1px solid var(--lp-border);
+  background-color: var(--obsidian);
+  background-image:
+    radial-gradient(95% 85% at 92% 96%, rgba(212, 74, 124, 0.52) 0%, rgba(140, 22, 66, 0.36) 38%, rgba(62, 18, 86, 0.24) 64%, transparent 84%),
+    radial-gradient(80% 75% at 12% 18%, rgba(74, 24, 110, 0.44) 0%, transparent 74%),
+    linear-gradient(145deg, #0d0810 0%, #1d0924 52%, #4a1036 100%);
+  border: 1px solid rgba(227, 141, 169, 0.24);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 24px;
+}
+
+.lp-final-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain-svg);
+  background-size: 200px 200px;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+}
+
+.lp-final-cta > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* === Footer === */
