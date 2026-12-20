@@ -15,18 +15,12 @@ interface InterviewLoaderProps {
   eyebrow?: string;
   title?: string;
   mode?: 'overlay' | 'inline-dark';
-  /** Triggers the expanding center-circle ease-in-out reveal into the live Mach room */
-  expanding?: boolean;
-  /** Fades the expanded circle away to unveil the live Mach room underneath */
-  fadingOut?: boolean;
 }
 
 export default function InterviewLoader({
   eyebrow = 'Getting Ready',
   title = 'Preparing your interview...',
   mode = 'overlay',
-  expanding = false,
-  fadingOut = false,
 }: InterviewLoaderProps) {
   const gradId = useId();
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * PRO_TIPS.length));
@@ -43,23 +37,13 @@ export default function InterviewLoader({
       className={[
         'loader-screen',
         mode === 'overlay' ? 'loader-overlay' : 'loader-inline loader-dark',
-        expanding ? 'is-expanding' : '',
-        fadingOut ? 'is-fading-out' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       role="status"
       aria-live="polite"
     >
-      {/* Expanding dark Spectral circle blooming from the dead center of the screen */}
-      {mode === 'overlay' && (
-        <div
-          className={expanding ? 'loader-iris-circle active' : 'loader-iris-circle'}
-          aria-hidden="true"
-        />
-      )}
-
-      <div className={expanding ? 'loader-inner is-hidden' : 'loader-inner enter-up'}>
+      <div className="loader-inner enter-up">
         <div className="loader-wheel" aria-hidden="true">
           <svg viewBox="0 0 56 56" width="56" height="56">
             <defs>

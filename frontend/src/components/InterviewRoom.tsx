@@ -71,9 +71,6 @@ export default function InterviewRoom({
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
 
   const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
-  const [revealStage, setRevealStage] = useState<'loading' | 'expanding' | 'fading' | 'done'>(
-    'loading',
-  );
   const [roleTitle, setRoleTitle] = useState('Technical Interview');
   const [machSpeaking, setMachSpeaking] = useState(false);
   const [machThinking, setMachThinking] = useState(false);
@@ -94,6 +91,7 @@ export default function InterviewRoom({
   const playerRef = useRef<PcmAudioPlayer | null>(null);
   const proctorRef = useRef<ProctorEngine | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const barRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -155,6 +153,23 @@ export default function InterviewRoom({
         setSelectedDeviceId(devices[0].deviceId);
       }
       setCameraReady(true);
+
+      // Pre-acquire microphone permission on the precheck screen so Chrome never
+      // pops a permission prompt (and exits fullscreen) after entering the live room.
+      if (!micStreamRef.current) {
+        try {
+          micStreamRef.current = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+        } catch {
+          // Will retry with a clear error message if user clicks Start without mic permission
+        }
+      }
     } catch (err) {
       if (reqId !== cameraRequestIdRef.current) return;
       setCameraReady(false);
@@ -219,12 +234,32 @@ export default function InterviewRoom({
         cameraStreamRef.current.getTracks().forEach((t) => t.stop());
         cameraStreamRef.current = null;
       }
+      if (micStreamRef.current) {
+        micStreamRef.current.getTracks().forEach((t) => t.stop());
+        micStreamRef.current = null;
+      }
       void exitBrowserFullscreen();
     };
   }, []);
 
   async function handleBeginInterview() {
     if (!cameraReady || !cameraStreamRef.current) return;
+    setCameraError('');
+    if (!micStreamRef.current) {
+      try {
+        micStreamRef.current = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch {
+        setCameraError('Microphone permission is required to speak with Mach.');
+        return;
+      }
+    }
     const enteredFs = await requestBrowserFullscreen();
     setIsFullscreen(enteredFs);
     setPhase('interview');
@@ -363,21 +398,14 @@ export default function InterviewRoom({
         // Start MediaPipe + Browser Proctoring engine on the live PiP video element
         void proctor.start(cameraStreamRef.current, liveVideoRef.current);
 
-        // Trigger the expanding center-circle ease-in-out reveal into the live Mach room
-        setRevealStage('expanding');
-        window.setTimeout(() => {
-          if (!cancelled) setRevealStage('fading');
-        }, 680);
-        window.setTimeout(() => {
-          if (!cancelled) setRevealStage('done');
-        }, 940);
-
         try {
+          const preacquiredMic = micStreamRef.current;
+          micStreamRef.current = null;
           await mic.start((pcmChunk) => {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(pcmChunk);
             }
-          });
+          }, preacquiredMic);
         } catch {
           setError('Microphone permission is required to speak with Mach.');
           setStatus('error');
@@ -699,14 +727,12 @@ export default function InterviewRoom({
         </div>
       )}
 
-      {/* Full-viewport dimmed loader + expanding center-circle iris transition */}
-      {revealStage !== 'done' && status !== 'error' && (
+      {/* Clean connecting overlay (no expanding circle transition) */}
+      {status === 'connecting' && (
         <InterviewLoader
           eyebrow="Connecting"
           title="Connecting to Mach..."
           mode="overlay"
-          expanding={revealStage === 'expanding' || revealStage === 'fading'}
-          fadingOut={revealStage === 'fading'}
         />
       )}
 

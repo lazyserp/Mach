@@ -24,15 +24,20 @@ export class MicRecorder {
   private analyserBuf: Uint8Array<ArrayBuffer> | null = null;
   private muted = false;
 
-  async start(onPcmChunk: (chunk: ArrayBuffer) => void): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    });
+  async start(
+    onPcmChunk: (chunk: ArrayBuffer) => void,
+    existingStream?: MediaStream | null,
+  ): Promise<void> {
+    this.stream =
+      existingStream ??
+      (await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      }));
 
     this.ctx = new AudioContext({ sampleRate: 16000 });
     await this.ctx.audioWorklet.addModule('/pcm-processor.js');
