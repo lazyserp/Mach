@@ -264,9 +264,54 @@ HUMAN CONVERSATIONAL CRAFT (CRITICAL):
             ),
         }
 
-    def end_interview(self, closing_note: str, force: bool = False) -> dict[str, Any]:
+    def _candidate_asked_to_end(self) -> bool:
+        """Check whether the candidate's most recent turn(s) explicitly asked to end/stop the interview."""
+        recent_candidate = [
+            t["text"].lower()
+            for t in self.transcript[-4:]
+            if t.get("speaker") == "candidate"
+        ]
+        if not recent_candidate:
+            return False
+        combined = " ".join(recent_candidate[-2:])
+        stop_phrases = (
+            "end the interview",
+            "end this interview",
+            "stop the interview",
+            "stop this interview",
+            "end it",
+            "end this",
+            "stop it",
+            "quit",
+            "i want to stop",
+            "i want to end",
+            "i'm done",
+            "im done",
+            "don't want to continue",
+            "do not want to continue",
+            "prefer not to continue",
+            "wrap up",
+            "close the interview",
+            "cancel the interview",
+            "exit the interview",
+            "leave the interview",
+        )
+        return any(phrase in combined for phrase in stop_phrases)
+
+    def end_interview(
+        self,
+        closing_note: str,
+        force: bool = False,
+        candidate_requested: bool = False,
+    ) -> dict[str, Any]:
         remaining_questions = max(0, len(self.plan.questions) - self.current_q_index)
-        if not force and remaining_questions > 0 and self.remaining_seconds() > 90:
+        verified_candidate_end = candidate_requested and self._candidate_asked_to_end()
+        if (
+            not force
+            and not verified_candidate_end
+            and remaining_questions > 0
+            and self.remaining_seconds() > 90
+        ):
             return {
                 "status": "rejected",
                 "ended": False,
@@ -277,7 +322,8 @@ HUMAN CONVERSATIONAL CRAFT (CRITICAL):
                     "minute(s) remaining. Continue the interview naturally: either ask a follow-up "
                     "on what the candidate just said, or call advance_question(answer_summary) to "
                     "move to the next topic. Only call end_interview after advance_question returns "
-                    "has_next=false or after a 1-minute wrap-up notice."
+                    "has_next=false, after a 1-minute wrap-up notice, or if the candidate explicitly "
+                    "asks to end the interview (pass candidate_requested_end=true)."
                 ),
             }
 

@@ -217,8 +217,10 @@ def build_live_tools() -> list[types.Tool]:
                     name="end_interview",
                     behavior=types.Behavior.BLOCKING,
                     description=(
-                        "Call ONLY after advance_question returns has_next=false (or time is up). "
-                        "After calling this tool, deliver your warm 1-2 sentence closing goodbye."
+                        "Call ONLY after advance_question returns has_next=false, time is up, "
+                        "or the candidate explicitly asks to end/stop the interview (in which case "
+                        "set candidate_requested_end=true). After calling this tool, deliver your "
+                        "1-2 sentence closing goodbye."
                     ),
                     parameters=types.Schema(
                         type=types.Type.OBJECT,
@@ -226,6 +228,10 @@ def build_live_tools() -> list[types.Tool]:
                             "closing_note": types.Schema(
                                 type=types.Type.STRING,
                                 description="Brief overall recruiter impression of the interview.",
+                            ),
+                            "candidate_requested_end": types.Schema(
+                                type=types.Type.BOOLEAN,
+                                description="Set to true ONLY if the candidate explicitly asked to stop or end the interview.",
                             ),
                         },
                         required=["closing_note"],
@@ -458,7 +464,11 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         {"type": "progress", "progress": interview.get_progress()},
                     )
             elif fc.name == "end_interview":
-                result = interview.end_interview(args.get("closing_note", ""), force=False)
+                result = interview.end_interview(
+                    args.get("closing_note", ""),
+                    force=False,
+                    candidate_requested=bool(args.get("candidate_requested_end", False)),
+                )
             else:
                 result = {"error": f"Unknown tool: {fc.name}"}
 
