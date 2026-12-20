@@ -212,7 +212,7 @@ export default function SetupScreen({
         difficulty,
         voice_name: voiceName,
         language_code: languageCode,
-        additional_notes: additionalNotes.trim(),
+        additional_notes: isSsb ? '' : additionalNotes.trim(),
       });
 
       onCreated(res, candidateName.trim() || 'Candidate');
@@ -465,25 +465,25 @@ export default function SetupScreen({
               </>
             )}
 
-            <div className="field" style={{ marginTop: isSsb ? 16 : 0, marginBottom: 0 }}>
-              <label htmlFor="setup-notes" className="field-label-clean">
-                Additional notes <span className="field-optional">Optional</span>
-              </label>
-              <textarea
-                id="setup-notes"
-                rows={2}
-                maxLength={1500}
-                placeholder={
-                  isSsb
-                    ? 'e.g. Drill harder on current affairs, previous Conference Out, or railway stress dilemmas...'
-                    : isRecruiter
+            {!isSsb && (
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="setup-notes" className="field-label-clean">
+                  Additional notes <span className="field-optional">Optional</span>
+                </label>
+                <textarea
+                  id="setup-notes"
+                  rows={2}
+                  maxLength={1500}
+                  placeholder={
+                    isRecruiter
                       ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct...'
                       : 'e.g. Focus more on backend projects or behavioral questions...'
-                }
-                value={additionalNotes}
-                onChange={(e) => setAdditionalNotes(e.target.value)}
-              />
-            </div>
+                  }
+                  value={additionalNotes}
+                  onChange={(e) => setAdditionalNotes(e.target.value)}
+                />
+              </div>
+            )}
 
             {error && (
               <p className="error-text" style={{ marginTop: 14, marginBottom: 0 }}>

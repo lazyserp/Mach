@@ -5,26 +5,44 @@ export type InterviewDifficulty = 'foundational' | 'standard' | 'bar_raiser';
 export type SsbEntryType = 'NDA' | 'TES' | 'CDS' | 'AFCAT' | 'TGC_SSC_TECH' | 'NCC_SPECIAL';
 export type SsbService = 'Army' | 'Air Force' | 'Navy';
 
+export type SsbCommissionType = 'Permanent Commission' | 'Short Service Commission';
+
 export interface CandidatePiq {
   entry_type: SsbEntryType;
+  nature_of_commission: SsbCommissionType;
   preferred_service: SsbService;
-  hometown: string;
-  current_city: string;
+  // 4. Residence
+  place_max_residence: string;
+  place_present_residence: string;
+  place_permanent_residence: string;
+  // 5, 8, 9. Personal & Physical
+  mother_tongue: string;
+  dob: string;
+  marital_status: string;
   age: string;
-  education_10th: string;
-  education_12th: string;
-  graduation: string;
-  current_status: string;
-  father_occupation: string;
-  mother_occupation: string;
-  siblings: string;
+  height_m: string;
+  weight_kg: string;
+  present_occupation_income: string;
+  // 6. Family
+  parents_alive: string;
+  father_details: string;
+  mother_details: string;
+  siblings_details: string;
+  // 7. Educational Record
+  edu_matric: string;
+  edu_12th: string;
+  edu_graduation: string;
+  edu_postgrad: string;
+  // 10. NCC Training
+  ncc_training: string;
+  // 11. Games, Hobbies, Extra-Curricular & Responsibility
+  games_sports: string;
   hobbies_interests: string;
-  sports_fitness: string;
+  extracurricular_activities: string;
   positions_of_responsibility: string;
-  ncc_achievements: string;
-  previous_ssb_attempts: string;
-  strengths_weaknesses: string;
-  extra_notes: string;
+  // 13, 14. Previous SSB Attempts
+  chances_availed: string;
+  previous_interviews: string;
 }
 
 export interface CreateInterviewPayload {
