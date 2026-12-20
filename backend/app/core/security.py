@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import jwt
 from datetime import datetime, timedelta, timezone
 from argon2 import PasswordHasher
@@ -50,3 +52,12 @@ def decode_access_token(token: str) -> dict | None:
         return jwt.decode(token, secret, algorithms=[ALGORITHM])
     except (jwt.InvalidTokenError, RuntimeError):
         return None
+
+
+def hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256((raw_token or "").strip().encode("utf-8")).hexdigest()
+
+
+def generate_reset_token() -> tuple[str, str]:
+    raw_token = secrets.token_urlsafe(32)
+    return raw_token, hash_reset_token(raw_token)

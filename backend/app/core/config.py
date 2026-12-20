@@ -71,6 +71,13 @@ class Settings:
     cookie_secure: bool = field(
         default_factory=lambda: os.getenv("COOKIE_SECURE", "false").lower() == "true"
     )
+    resend_api_key: str = field(default_factory=lambda: os.getenv("RESEND_API_KEY", ""))
+    email_from: str = field(
+        default_factory=lambda: os.getenv("EMAIL_FROM", "Mach <noreply@trymach.dev>")
+    )
+    app_base_url: str = field(
+        default_factory=lambda: os.getenv("APP_BASE_URL", "http://localhost:5173").rstrip("/")
+    )
     storage_dir: Path = field(
         default_factory=lambda: Path(os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage")))
     )

@@ -155,6 +155,15 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
 
             );
+
+            CREATE TABLE IF NOT EXISTS password_reset_tokens(
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                used_at TEXT,
+                created_at TEXT NOT NULL
+            );
             """
         )
         # Safe additive migrations for existing SQLite databases
@@ -224,6 +233,95 @@ def get_user_by_id(user_id: str) -> dict | None:
         conn.close()
 
     return dict(row) if row else None
+
+
+def create_password_reset_token(user_id: str, token_hash: str, expires_at: str) -> str:
+    token_id = uuid.uuid4().hex
+    created_at = datetime.now(timezone.utc).isoformat()
+    conn = _get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
+            VALUES (?, ?, ?, ?, NULL, ?)
+            """,
+            (token_id, user_id, token_hash, expires_at, created_at),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return token_id
+
+
+def get_valid_reset_token(token_hash: str) -> dict | None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT id, user_id, token_hash, expires_at, used_at, created_at
+            FROM password_reset_tokens
+            WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+            """,
+            (token_hash, now_iso),
+        ).fetchone()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
+def mark_reset_token_used(token_id: str) -> None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = _get_connection()
+    try:
+        conn.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE id = ?",
+            (now_iso, token_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def invalidate_reset_tokens_for_user(user_id: str) -> None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = _get_connection()
+    try:
+        conn.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now_iso, user_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def update_user_password(user_id: str, password_hash: str) -> bool:
+    conn = _get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (password_hash, user_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 

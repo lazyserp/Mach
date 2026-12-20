@@ -15,6 +15,9 @@ export interface Env {
   GEMINI_LIVE_MODEL?: string;
   GEMINI_DECISION_MODEL?: string;
   GEMINI_EVIDENCE_MODEL?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  APP_BASE_URL?: string;
 }
 
 export class MachBackendContainer extends Container<Env> {
@@ -41,6 +44,9 @@ export class MachBackendContainer extends Container<Env> {
       ...(env.GEMINI_LIVE_MODEL ? { GEMINI_LIVE_MODEL: env.GEMINI_LIVE_MODEL } : {}),
       ...(env.GEMINI_DECISION_MODEL ? { GEMINI_DECISION_MODEL: env.GEMINI_DECISION_MODEL } : {}),
       ...(env.GEMINI_EVIDENCE_MODEL ? { GEMINI_EVIDENCE_MODEL: env.GEMINI_EVIDENCE_MODEL } : {}),
+      ...(env.RESEND_API_KEY ? { RESEND_API_KEY: env.RESEND_API_KEY } : {}),
+      ...(env.EMAIL_FROM ? { EMAIL_FROM: env.EMAIL_FROM } : {}),
+      ...(env.APP_BASE_URL ? { APP_BASE_URL: env.APP_BASE_URL } : {}),
     };
   }
 }
