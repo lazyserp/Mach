@@ -29,7 +29,7 @@ _active_interview_sessions: set[str] = set()
 MAX_WS_TEXT_CHARS = 200_000
 SILENCE_FOLLOWUP_SEC = 7.0
 SILENCE_END_SEC = 30.0
-PCM_SPEECH_RMS_THRESHOLD = 400.0
+PCM_SPEECH_RMS_THRESHOLD = 250.0
 PCM_OUTPUT_BYTES_PER_SEC = 48_000.0  # 24kHz * 16-bit mono
 
 
@@ -349,7 +349,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         {"type": "progress", "progress": interview.get_progress()},
                     )
             elif fc.name == "end_interview":
-                result = interview.end_interview(args.get("closing_note", ""))
+                result = interview.end_interview(args.get("closing_note", ""), force=False)
             else:
                 result = {"error": f"Unknown tool: {fc.name}"}
 
@@ -411,7 +411,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     if not isinstance(event, dict):
                         continue
                     if event.get("type") == "end_call":
-                        interview.end_interview("Candidate ended the call")
+                        interview.end_interview("Candidate ended the call", force=True)
                         stop_event.set()
                         return
                     if event.get("type") == "integrity_event":
@@ -486,7 +486,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             pass
 
         if not stop_event.is_set() and not interview.is_finished:
-            interview.end_interview("Interview time limit reached.")
+            interview.end_interview("Interview time limit reached.", force=True)
             stop_event.set()
 
     async def silence_watcher() -> None:
@@ -508,8 +508,12 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             if session is None:
                 continue
 
-            # 1. 30s of continuous silence from the candidate -> wrap up and end interview
-            if isinstance(cont_since, float) and (now - cont_since) >= SILENCE_END_SEC:
+            # 1. 30s of continuous silence from the candidate (only after 7s check-in was sent) -> end interview
+            if (
+                silence_state["nudge_sent"]
+                and isinstance(cont_since, float)
+                and (now - cont_since) >= SILENCE_END_SEC
+            ):
                 logger.info(
                     "Continuous candidate silence reached %.1fs for %s; ending interview.",
                     now - cont_since,
@@ -517,7 +521,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                 )
                 silence_state["ending_for_silence"] = True
                 interview.end_interview(
-                    "Interview ended automatically due to 30 seconds of continuous candidate silence."
+                    "Interview ended automatically due to 30 seconds of continuous candidate silence.",
+                    force=True,
                 )
                 try:
                     await session.send_client_content(

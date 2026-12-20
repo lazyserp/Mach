@@ -251,11 +251,28 @@ HUMAN CONVERSATIONAL CRAFT (CRITICAL):
             ),
         }
 
-    def end_interview(self, closing_note: str) -> dict[str, Any]:
+    def end_interview(self, closing_note: str, force: bool = False) -> dict[str, Any]:
+        remaining_questions = max(0, len(self.plan.questions) - self.current_q_index)
+        if not force and remaining_questions > 0 and self.remaining_seconds() > 90:
+            return {
+                "status": "rejected",
+                "ended": False,
+                "remaining_questions": remaining_questions,
+                "instruction": (
+                    f"Do NOT end the interview yet — there are still {remaining_questions} "
+                    f"planned topic(s) left and about {max(1, int(self.remaining_seconds() // 60))} "
+                    "minute(s) remaining. Continue the interview naturally: either ask a follow-up "
+                    "on what the candidate just said, or call advance_question(answer_summary) to "
+                    "move to the next topic. Only call end_interview after advance_question returns "
+                    "has_next=false or after a 1-minute wrap-up notice."
+                ),
+            }
+
         self.is_finished = True
         self.closing_note = closing_note
         return {
             "status": "ended",
+            "ended": True,
             "questions_completed": len(self.answer_notes),
             "instruction": (
                 "Deliver a warm, complete 1-2 sentence closing thank-you to the candidate now. "
