@@ -18,6 +18,7 @@ interface DemoScenario {
   score: string;
   turns: Array<{ speaker: 'mach' | 'candidate'; name: string; text: string }>;
   rubrics: Array<{ label: string; score: string; ratio: number }>;
+  proctorNote: string;
 }
 
 const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
@@ -51,6 +52,7 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
       { label: 'Production ownership', score: '2.5 / 3', ratio: 0.83 },
       { label: 'Clear spoken reasoning', score: '2.4 / 3', ratio: 0.8 },
     ],
+    proctorNote: 'Single face verified across 8 frames. Zero tab switches. Natural spoken cadence.',
   },
   general: {
     id: 'general',
@@ -82,6 +84,7 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
       { label: 'Metric ownership', score: '2.2 / 3', ratio: 0.73 },
       { label: 'Executive communication', score: '2.5 / 3', ratio: 0.83 },
     ],
+    proctorNote: 'Fullscreen maintained throughout session. Resume claims verified against examples.',
   },
   leadership: {
     id: 'leadership',
@@ -113,6 +116,7 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
       { label: 'Conflict resolution maturity', score: '2.4 / 3', ratio: 0.8 },
       { label: 'Executive communication', score: '2.5 / 3', ratio: 0.83 },
     ],
+    proctorNote: 'Leadership claims verified with concrete metrics and zero integrity flags.',
   },
 };
 
@@ -153,127 +157,38 @@ function RevealBlock({ children }: { children: React.ReactNode }) {
   return <div ref={ref} className={`lp-reveal ${visible ? 'is-visible' : ''}`}>{children}</div>;
 }
 
-/* === Hero Isometric Core Diagram (Screen 1 Reference) === */
-function HeroIsometricArt() {
-  return (
-    <svg
-      className="lp-hero-svg"
-      viewBox="0 0 520 420"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="machPrismTop" x1="150" y1="150" x2="380" y2="280" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#f3a8c4" stopOpacity="0.88" />
-          <stop offset="55%" stopColor="#c93769" stopOpacity="0.92" />
-          <stop offset="100%" stopColor="#4c1135" stopOpacity="0.95" />
-        </linearGradient>
-        <linearGradient id="machPrismLeft" x1="140" y1="215" x2="260" y2="335" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7a1640" stopOpacity="0.92" />
-          <stop offset="100%" stopColor="#1b0822" stopOpacity="0.96" />
-        </linearGradient>
-        <linearGradient id="machPrismRight" x1="260" y1="265" x2="390" y2="215" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#4c1135" stopOpacity="0.96" />
-          <stop offset="100%" stopColor="#9e193d" stopOpacity="0.85" />
-        </linearGradient>
-        <filter id="machGlow" x="60" y="90" width="400" height="300" filterUnits="userSpaceOnUse">
-          <feGaussianBlur stdDeviation="28" result="blur" />
-        </filter>
-      </defs>
-
-      {/* Subtle orthogonal isometric guide grid */}
-      <path d="M80 265 L260 365 L440 265 L260 165 Z" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-      <path d="M135 295 L315 195" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-      <path d="M205 195 L385 295" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-
-      {/* Soft rose glow behind core prism */}
-      <ellipse cx="260" cy="245" rx="135" ry="72" fill="#d65583" opacity="0.38" filter="url(#machGlow)" />
-
-      {/* Base glowing isometric slab */}
-      <polygon points="260,170 385,235 260,300 135,235" fill="url(#machPrismTop)" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" />
-      <polygon points="135,235 260,300 260,326 135,261" fill="url(#machPrismLeft)" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-      <polygon points="385,235 260,300 260,326 385,261" fill="url(#machPrismRight)" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-
-      {/* Vertical projection lines to upper floating wireframe plane */}
-      <line x1="260" y1="88" x2="260" y2="170" stroke="rgba(255,255,255,0.34)" strokeDasharray="3 4" />
-      <line x1="168" y1="138" x2="168" y2="218" stroke="rgba(255,255,255,0.28)" strokeDasharray="3 4" />
-      <line x1="352" y1="138" x2="352" y2="218" stroke="rgba(255,255,255,0.28)" strokeDasharray="3 4" />
-
-      {/* Floating upper interrogation plane */}
-      <polygon
-        points="260,88 352,138 260,188 168,138"
-        fill="rgba(255,255,255,0.06)"
-        stroke="rgba(255,255,255,0.68)"
-        strokeWidth="1.2"
-      />
-
-      {/* Voice trace wave on floating plane */}
-      <path
-        d="M210 138 L226 132 L238 144 L254 124 L270 148 L286 134 L304 140"
-        stroke="#ffffff"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Orthogonal callout labels */}
-      <g>
-        <rect x="384" y="138" width="96" height="24" rx="4" fill="rgba(9,4,11,0.45)" stroke="rgba(255,255,255,0.28)" />
-        <text x="432" y="154" textAnchor="middle" fill="#ffffff" fontSize="10" fontFamily="Geist Mono, monospace" letterSpacing="0.08em">
-          PROCTORING
-        </text>
-      </g>
-      <g>
-        <rect x="44" y="294" width="108" height="24" rx="4" fill="rgba(9,4,11,0.45)" stroke="rgba(255,255,255,0.28)" />
-        <text x="98" y="310" textAnchor="middle" fill="#ffffff" fontSize="10" fontFamily="Geist Mono, monospace" letterSpacing="0.08em">
-          RUBRIC SCORE
-        </text>
-      </g>
-      <text x="260" y="114" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="9.5" fontFamily="Geist Mono, monospace" letterSpacing="0.1em">
-        LIVE PROBING
-      </text>
-      <text x="260" y="242" textAnchor="middle" fill="rgba(255,255,255,0.9)" fontSize="9.5" fontFamily="Geist Mono, monospace" letterSpacing="0.1em">
-        VOICE ENGINE
-      </text>
-    </svg>
-  );
-}
-
-/* === 4 Isometric Feature Line-Art SVGs (Screen 2 Reference) === */
+/* === 4 Crisp Monochrome Isometric Line-Art SVGs === */
 function IsoStackedLayers() {
   return (
-    <svg width="164" height="148" viewBox="0 0 164 148" fill="none" aria-hidden="true">
-      {[82, 66, 50, 34].map((y, idx) => (
-        <g key={y}>
-          <polygon
-            points={`82,${y} 138,${y + 28} 82,${y + 56} 26,${y + 28}`}
-            fill={idx === 3 ? '#ffffff' : '#f8f5f9'}
-            stroke={idx === 3 ? '#110910' : 'rgba(17,9,16,0.34)'}
-            strokeWidth="1.2"
-          />
-        </g>
+    <svg width="150" height="132" viewBox="0 0 150 132" fill="none" aria-hidden="true">
+      {[74, 58, 42, 26].map((y, idx) => (
+        <polygon
+          key={y}
+          points={`75,${y} 127,${y + 26} 75,${y + 52} 23,${y + 26}`}
+          fill={idx === 3 ? '#272727' : '#181818'}
+          stroke={idx === 3 ? '#ffffff' : 'rgba(255,255,255,0.28)'}
+          strokeWidth="1.2"
+        />
       ))}
-      <ellipse cx="82" cy="62" rx="18" ry="9" fill="rgba(184,34,82,0.14)" stroke="#b82252" strokeWidth="1" />
     </svg>
   );
 }
 
 function IsoConnectedNodes() {
   return (
-    <svg width="164" height="148" viewBox="0 0 164 148" fill="none" aria-hidden="true">
-      <path d="M58 46 L106 70 L58 94 L106 118" stroke="#b82252" strokeWidth="1.4" strokeDasharray="3 3" />
+    <svg width="150" height="132" viewBox="0 0 150 132" fill="none" aria-hidden="true">
+      <path d="M52 40 L98 62 L52 84 L98 106" stroke="rgba(255,255,255,0.55)" strokeWidth="1.3" strokeDasharray="3 3" />
       {[
-        { x: 58, y: 26 },
-        { x: 106, y: 50 },
-        { x: 58, y: 74 },
-        { x: 106, y: 98 },
+        { x: 52, y: 22 },
+        { x: 98, y: 44 },
+        { x: 52, y: 66 },
+        { x: 98, y: 88 },
       ].map((n, i) => (
         <polygon
           key={i}
-          points={`${n.x},${n.y} ${n.x + 26},${n.y + 13} ${n.x},${n.y + 26} ${n.x - 26},${n.y + 13}`}
-          fill="#ffffff"
-          stroke={i === 1 || i === 3 ? '#b82252' : 'rgba(17,9,16,0.42)'}
+          points={`${n.x},${n.y} ${n.x + 24},${n.y + 12} ${n.x},${n.y + 24} ${n.x - 24},${n.y + 12}`}
+          fill={i === 1 || i === 3 ? '#272727' : '#181818'}
+          stroke={i === 1 || i === 3 ? '#ffffff' : 'rgba(255,255,255,0.34)'}
           strokeWidth="1.2"
         />
       ))}
@@ -283,38 +198,33 @@ function IsoConnectedNodes() {
 
 function IsoFunnelPrism() {
   return (
-    <svg width="164" height="148" viewBox="0 0 164 148" fill="none" aria-hidden="true">
-      {/* Small incoming applicant blocks */}
+    <svg width="150" height="132" viewBox="0 0 150 132" fill="none" aria-hidden="true">
       {[
-        [54, 24], [82, 16], [110, 24],
-        [40, 38], [68, 32], [96, 32], [124, 38],
+        [48, 20], [75, 14], [102, 20],
+        [36, 34], [62, 28], [88, 28], [114, 34],
       ].map(([cx, cy], idx) => (
         <polygon
           key={idx}
-          points={`${cx},${cy} ${cx + 10},${cy + 5} ${cx},${cy + 10} ${cx - 10},${cy + 5}`}
-          fill="#ffffff"
-          stroke="rgba(17,9,16,0.36)"
+          points={`${cx},${cy} ${cx + 9},${cy + 4.5} ${cx},${cy + 9} ${cx - 9},${cy + 4.5}`}
+          fill="#181818"
+          stroke="rgba(255,255,255,0.34)"
           strokeWidth="1"
         />
       ))}
-      {/* Distilled single output slab */}
-      <polygon points="82,66 132,91 82,116 32,91" fill="#ffffff" stroke="#110910" strokeWidth="1.2" />
-      <polygon points="32,91 82,116 82,130 32,105" fill="#f0e8ef" stroke="rgba(17,9,16,0.35)" strokeWidth="1.1" />
-      <polygon points="132,91 82,116 82,130 132,105" fill="#e6d9e5" stroke="rgba(17,9,16,0.35)" strokeWidth="1.1" />
-      <ellipse cx="82" cy="91" rx="16" ry="8" fill="rgba(184,34,82,0.16)" stroke="#b82252" strokeWidth="1" />
+      <polygon points="75,60 122,84 75,108 28,84" fill="#272727" stroke="#ffffff" strokeWidth="1.2" />
+      <polygon points="28,84 75,108 75,120 28,96" fill="#181818" stroke="rgba(255,255,255,0.3)" strokeWidth="1.1" />
+      <polygon points="122,84 75,108 75,120 122,96" fill="#1f1f1f" stroke="rgba(255,255,255,0.3)" strokeWidth="1.1" />
     </svg>
   );
 }
 
-function IsoFeedbackLoop() {
+function IsoProctorShield() {
   return (
-    <svg width="164" height="148" viewBox="0 0 164 148" fill="none" aria-hidden="true">
-      <ellipse cx="82" cy="84" rx="60" ry="30" stroke="rgba(184,34,82,0.32)" strokeWidth="1.2" />
-      <polygon points="82,72 126,94 82,116 38,94" fill="#ffffff" stroke="#110910" strokeWidth="1.2" />
-      <polygon points="38,94 82,116 82,126 38,104" fill="#f0e8ef" stroke="rgba(17,9,16,0.34)" strokeWidth="1" />
-      <polygon points="126,94 82,116 82,126 126,104" fill="#e6d9e5" stroke="rgba(17,9,16,0.34)" strokeWidth="1" />
-      <polygon points="82,22 108,35 82,48 56,35" fill="#ffffff" stroke="#b82252" strokeWidth="1.2" />
-      <line x1="82" y1="48" x2="82" y2="72" stroke="#b82252" strokeWidth="1.2" strokeDasharray="3 3" />
+    <svg width="150" height="132" viewBox="0 0 150 132" fill="none" aria-hidden="true">
+      <ellipse cx="75" cy="76" rx="54" ry="27" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
+      <polygon points="75,64 116,84 75,104 34,84" fill="#272727" stroke="#ffffff" strokeWidth="1.2" />
+      <polygon points="75,18 99,30 75,42 51,30" fill="#181818" stroke="#ffffff" strokeWidth="1.2" />
+      <line x1="75" y1="42" x2="75" y2="64" stroke="rgba(255,255,255,0.55)" strokeWidth="1.2" strokeDasharray="3 3" />
     </svg>
   );
 }
@@ -358,7 +268,7 @@ function TaglineRevealSection() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="lp-tagline-band" aria-label="Core promise">
+    <section ref={sectionRef} className="lp-tagline-section" aria-label="Core promise">
       <div className="lp-container">
         <div className="lp-tagline-wrap">
           <p className="lp-heading-2">
@@ -382,12 +292,11 @@ export default function LandingPage({ user }: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
-  const primaryHref = user
+  const dashboardHref = user
     ? user.role === 'recruiter'
       ? '/recruiter/roles'
       : '/candidate'
     : '/login';
-  const primaryLabel = user ? 'Go to dashboard' : 'Start free pilot';
   const demo = DEMO_SCENARIOS[activeDemo];
 
   useEffect(() => {
@@ -403,369 +312,386 @@ export default function LandingPage({ user }: LandingPageProps) {
         Skip to content
       </a>
 
-      {/* === SCREEN 1: DARK GRAINIENT HERO BAND === */}
-      <div className="lp-hero-band">
-        <header className="lp-header">
-          <div className="lp-header-inner">
-            <div className="lp-brand-cell">
-              <Link to="/" className="lp-brand-link">
-                Mach<span className="lp-brand-accent">.</span>
-              </Link>
-            </div>
-
-            <nav className="lp-nav-cell" aria-label="Primary navigation">
-              <a href="#capabilities" className="lp-nav-link lp-title-4">
-                Capabilities
-              </a>
-              <a href="#showcase" className="lp-nav-link lp-title-4">
-                Dossiers
-              </a>
-              <a href="#pilot" className="lp-nav-link lp-title-4">
-                Pilot
-              </a>
-            </nav>
-
-            <div className="lp-actions-cell">
-              {!user && (
-                <Link to="/login" className="lp-nav-btn-ghost">
-                  Sign in
-                </Link>
-              )}
-              <Link to={primaryHref} className="lp-nav-btn-solid">
-                {primaryLabel}
-              </Link>
-            </div>
-
-            <button
-              type="button"
-              className={menuOpen ? 'lp-menu-toggle open' : 'lp-menu-toggle'}
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((prev) => !prev)}
-            >
-              <span className="lp-menu-toggle-lines" aria-hidden="true">
-                <span />
-                <span />
-              </span>
-            </button>
+      {/* === TOP HAIRLINE NAV === */}
+      <header className="lp-header">
+        <div className="lp-header-inner">
+          <div className="lp-brand-cell">
+            <Link to="/" className="lp-brand-link">
+              Mach<span className="lp-brand-accent">.</span>
+            </Link>
           </div>
-        </header>
 
-        {/* Mobile Menu */}
-        <div className={menuOpen ? 'lp-mobile-menu open' : 'lp-mobile-menu'} aria-hidden={!menuOpen}>
-          {[
-            { label: 'Capabilities', href: '#capabilities' },
-            { label: 'Dossiers', href: '#showcase' },
-            { label: 'Pilot', href: '#pilot' },
-          ].map((item, idx) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="lp-mobile-link lp-heading-3"
-              style={{ transitionDelay: `${idx * 60}ms` }}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
+          <nav className="lp-nav-cell" aria-label="Primary navigation">
+            <a href="#features" className="lp-nav-link lp-title-4">
+              Features
             </a>
-          ))}
-          <div className="lp-mobile-link" style={{ transitionDelay: '180ms', marginTop: 12 }}>
-            <Link to={primaryHref} className="lp-nav-btn-solid" onClick={() => setMenuOpen(false)}>
-              {primaryLabel}
+            <a href="#dossiers" className="lp-nav-link lp-title-4">
+              Dossiers
+            </a>
+            <a href="#workflow" className="lp-nav-link lp-title-4">
+              How it works
+            </a>
+          </nav>
+
+          <div className="lp-actions-cell">
+            <Link to={dashboardHref} className="lp-btn-ghost">
+              {user ? 'Go to dashboard' : 'Sign in'}
             </Link>
           </div>
+
+          <button
+            type="button"
+            className={menuOpen ? 'lp-menu-toggle open' : 'lp-menu-toggle'}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <span className="lp-menu-toggle-lines" aria-hidden="true">
+              <span />
+              <span />
+            </span>
+          </button>
         </div>
+      </header>
 
-        <section className="lp-container lp-hero-grid">
-          <div className="lp-hero-left">
-            <h1 className="lp-heading-1 lp-hero-title">
-              <span className="lp-hero-title-muted">Screened before</span>
-              <span className="lp-hero-title-bright">you book a call.</span>
-            </h1>
-
-            <p className="lp-body-3 lp-hero-sub">
-              Live voice interviews that probe every resume claim, verify session integrity, and
-              deliver calibrated PDF dossiers before your team steps in.
-            </p>
-
-            <Link to={primaryHref} className="lp-split-cta">
-              <span className="lp-split-cta-text">{primaryLabel}</span>
-              <span className="lp-split-cta-arrow" aria-hidden="true">
-                →
-              </span>
-            </Link>
-
-            <p className="lp-caption-4 lp-hero-meta">
-              Free pilot for early teams. No credit card required.
-            </p>
-          </div>
-
-          <div className="lp-hero-diagram-wrap">
-            <HeroIsometricArt />
-          </div>
-        </section>
+      {/* Mobile Menu */}
+      <div className={menuOpen ? 'lp-mobile-menu open' : 'lp-mobile-menu'} aria-hidden={!menuOpen}>
+        {[
+          { label: 'Features', href: '#features' },
+          { label: 'Dossiers', href: '#dossiers' },
+          { label: 'How it works', href: '#workflow' },
+        ].map((item, idx) => (
+          <a
+            key={item.href}
+            href={item.href}
+            className="lp-mobile-link lp-heading-3"
+            style={{ transitionDelay: `${idx * 60}ms` }}
+            onClick={() => setMenuOpen(false)}
+          >
+            {item.label}
+          </a>
+        ))}
+        <div className="lp-mobile-link" style={{ transitionDelay: '180ms', marginTop: 12 }}>
+          <Link to={dashboardHref} className="lp-btn-primary" onClick={() => setMenuOpen(false)}>
+            {user ? 'Go to dashboard' : 'Sign in'}
+          </Link>
+        </div>
       </div>
 
       <main id="main-content">
-        {/* === SCREEN 2: LIGHT 4-COLUMN ISOMETRIC CAPABILITY GRID === */}
-        <section id="capabilities" className="lp-light-band">
+        {/* === HERO SECTION (Solid #000000 + Request Pilot CTA + Interactive Console) === */}
+        <section className="lp-hero">
+          <div className="lp-container">
+            <div className="lp-hero-top">
+              <h1 className="lp-heading-1">
+                <span className="lp-hero-title-muted">Voice interviews that</span>
+                <br />
+                probe real judgment.
+              </h1>
+
+              <p className="lp-body-3 lp-hero-sub">
+                Mach conducts natural 10 or 30 minute spoken interviews grounded in each candidate
+                resume, monitors session integrity live, and outputs a calibrated PDF dossier as
+                soon as the call ends.
+              </p>
+
+              <div className="lp-hero-actions">
+                <a
+                  href="mailto:aman@trymach.dev?subject=Request%20Mach%20Pilot"
+                  className="lp-btn-primary"
+                >
+                  Request pilot
+                </a>
+                <Link to={dashboardHref} className="lp-btn-ghost">
+                  {user ? 'Open dashboard' : 'Sign in'}
+                </Link>
+              </div>
+            </div>
+
+            {/* Interactive Live Product Console */}
+            <div className="lp-console" aria-label="Interactive Mach interview preview">
+              <div className="lp-console-bar">
+                <div className="lp-tabs" role="tablist" aria-label="Interview role preview">
+                  {(Object.keys(DEMO_SCENARIOS) as DemoMode[]).map((modeKey) => (
+                    <button
+                      key={modeKey}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeDemo === modeKey}
+                      className={activeDemo === modeKey ? 'lp-tab active' : 'lp-tab'}
+                      onClick={() => setActiveDemo(modeKey)}
+                    >
+                      {DEMO_SCENARIOS[modeKey].label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="lp-console-meta lp-caption-4 lp-mono">
+                  <span>{demo.roleTitle}</span>
+                  <span>{demo.barLabel}</span>
+                </div>
+              </div>
+
+              <div className="lp-console-body">
+                {/* Left: Verbatim Probing */}
+                <div className="lp-console-col">
+                  <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Live voice transcript
+                  </p>
+                  {demo.turns.map((turn, idx) => (
+                    <div key={idx} className="lp-turn">
+                      <span
+                        className={
+                          turn.speaker === 'mach'
+                            ? 'lp-turn-speaker lp-caption-3 mach'
+                            : 'lp-turn-speaker lp-caption-3'
+                        }
+                      >
+                        {turn.name}
+                      </span>
+                      <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                        {turn.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Right: Calibrated Rubric + Integrity */}
+                <div className="lp-console-col">
+                  <div className="lp-score-row">
+                    <div>
+                      <p className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                        Calibrated score
+                      </p>
+                      <div className="lp-score-num lp-mono">{demo.score}</div>
+                    </div>
+                    <span className="lp-verdict-box lp-caption-3">{demo.verdict}</span>
+                  </div>
+
+                  <div className="lp-rubric-list">
+                    {demo.rubrics.map((item) => (
+                      <div key={item.label} className="lp-rubric-item">
+                        <div className="lp-rubric-head lp-caption-4">
+                          <span>{item.label}</span>
+                          <span className="lp-mono">{item.score}</span>
+                        </div>
+                        <div className="lp-bar-track" aria-hidden="true">
+                          <div
+                            className="lp-bar-fill"
+                            style={{ transform: `scaleX(${item.ratio})` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="lp-proctor-strip lp-caption-4">{demo.proctorNote}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* === 4-COLUMN ARCHITECTURAL FEATURE MATRIX === */}
+        <section id="features" className="lp-section">
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <h2 className="lp-heading-2">
-                  Built for the signal
-                  <span className="lp-two-tone-accent">that actually matters</span>
-                </h2>
-                <p className="lp-body-3" style={{ color: 'var(--lp-ink-soft)' }}>
-                  Mach clears resume noise so your founders and engineers only meet verified builders.
+                <h2 className="lp-heading-2">Built for signal, not scripted Q and A</h2>
+                <p className="lp-body-3" style={{ color: 'var(--lp-text-soft)' }}>
+                  Every part of Mach is designed to verify real capability before your engineers or
+                  hiring managers spend time on a call.
                 </p>
               </div>
 
-              <div className="lp-iso-grid">
-                <article className="lp-iso-cell">
-                  <span className="lp-caption-4 lp-mono lp-iso-index">01 / VOICE</span>
+              <div className="lp-matrix">
+                <article className="lp-matrix-cell">
                   <div className="lp-iso-art">
                     <IsoStackedLayers />
                   </div>
-                  <div className="lp-iso-copy">
-                    <h3 className="lp-title-3">Natural live voice calls</h3>
-                    <p className="lp-body-6 lp-iso-desc">
-                      Candidates speak, pause to think, and interrupt naturally over 10 or 30 minute
-                      voice conversations instead of static forms.
-                    </p>
-                  </div>
+                  <h3 className="lp-title-3">Natural live voice calls</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Real 10 or 30 minute spoken conversations where candidates talk, pause to think,
+                    and interrupt naturally.
+                  </p>
                 </article>
 
-                <article className="lp-iso-cell">
-                  <span className="lp-caption-4 lp-mono lp-iso-index">02 / PROBING</span>
+                <article className="lp-matrix-cell">
                   <div className="lp-iso-art">
                     <IsoConnectedNodes />
                   </div>
-                  <div className="lp-iso-copy">
-                    <h3 className="lp-title-3">Probes, not just scripts</h3>
-                    <p className="lp-body-6 lp-iso-desc">
-                      Mach reads the JD and resume, matches your bar from Foundational to Bar Raiser,
-                      and drills deeper whenever an answer stays vague.
-                    </p>
-                  </div>
+                  <h3 className="lp-title-3">Resume grounded probing</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Reads the JD and resume, calibrates to Foundational, Standard, or Bar Raiser,
+                    and drills deeper on vague answers.
+                  </p>
                 </article>
 
-                <article className="lp-iso-cell">
-                  <span className="lp-caption-4 lp-mono lp-iso-index">03 / SCALE</span>
+                <article className="lp-matrix-cell">
                   <div className="lp-iso-art">
                     <IsoFunnelPrism />
                   </div>
-                  <div className="lp-iso-copy">
-                    <h3 className="lp-title-3">From hundreds down to five</h3>
-                    <p className="lp-body-6 lp-iso-desc">
-                      Share one reusable apply link per role. Every applicant interviews on their own
-                      time so your panel only meets top contenders.
-                    </p>
-                  </div>
+                  <h3 className="lp-title-3">One link per open role</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Share a single reusable apply link. Candidates interview on their schedule so
+                    your team only meets top contenders.
+                  </p>
                 </article>
 
-                <article className="lp-iso-cell">
-                  <span className="lp-caption-4 lp-mono lp-iso-index">04 / PROCTORING</span>
+                <article className="lp-matrix-cell">
                   <div className="lp-iso-art">
-                    <IsoFeedbackLoop />
+                    <IsoProctorShield />
                   </div>
-                  <div className="lp-iso-copy">
-                    <h3 className="lp-title-3">Verified from start to finish</h3>
-                    <p className="lp-body-6 lp-iso-desc">
-                      Live camera, gaze, multiple face, and tab switch detection with calm verbal
-                      callouts and timestamped snapshots for human review.
-                    </p>
-                  </div>
+                  <h3 className="lp-title-3">Live AI proctoring</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Detects tab switches, multiple faces, and gaze shifts in real time, calling them
+                    out live and logging snapshots.
+                  </p>
                 </article>
               </div>
-
-              <Link to={primaryHref} className="lp-inline-link">
-                <span>Try a live role link</span>
-                <span aria-hidden="true">→</span>
-              </Link>
             </RevealBlock>
           </div>
         </section>
 
-        {/* === SCREEN 3: LAYERED LIGHT PRODUCT SHOWCASE === */}
-        <section id="showcase" className="lp-showcase-band">
+        {/* === EVIDENCE DOSSIERS SHOWCASE === */}
+        <section id="dossiers" className="lp-section">
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <h2 className="lp-heading-2">
-                  Your team already knows
-                  <span className="lp-two-tone-accent">who can actually build</span>
-                </h2>
-                <p className="lp-body-3" style={{ color: 'var(--lp-ink-soft)' }}>
-                  Mach turns every completed voice screen into an evidence backed PDF dossier automatically.
+                <h2 className="lp-heading-2">Every interview ends with a verifiable dossier</h2>
+                <p className="lp-body-3" style={{ color: 'var(--lp-text-soft)' }}>
+                  Compare applicants side by side with calibrated rubric scores, verbatim quotes,
+                  resume consistency checks, and downloadable PDF reports.
                 </p>
               </div>
 
-              <div className="lp-showcase-stage">
-                {/* Back-Left Interactive Dossier Console */}
-                <div className="lp-ui-card">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div className="lp-ui-tabs" role="tablist" aria-label="Role preview">
-                      {(Object.keys(DEMO_SCENARIOS) as DemoMode[]).map((modeKey) => (
-                        <button
-                          key={modeKey}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeDemo === modeKey}
-                          className={activeDemo === modeKey ? 'lp-ui-tab active' : 'lp-ui-tab'}
-                          onClick={() => setActiveDemo(modeKey)}
-                        >
-                          {DEMO_SCENARIOS[modeKey].label}
-                        </button>
-                      ))}
+              <div className="lp-split-grid">
+                <article className="lp-card">
+                  <h3 className="lp-heading-5">What every recruiter dossier includes</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Scoring runs in parallel the instant a call finishes so hiring managers never
+                    wait on manual writeups.
+                  </p>
+                  <div className="lp-digest-row">
+                    <span className="lp-title-4">Calibrated rubric scores</span>
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Probabilistic scoring across four to five role specific criteria with clear
+                      confidence levels.
+                    </p>
+                  </div>
+                  <div className="lp-digest-row">
+                    <span className="lp-title-4">Resume consistency verification</span>
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Cross checks claims from the candidate resume against verbatim quotes from the
+                      transcript.
+                    </p>
+                  </div>
+                  <div className="lp-digest-row">
+                    <span className="lp-title-4">Four pillar integrity telemetry</span>
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Timestamped camera frames, focus logs, and scripted answer signals built for
+                      human review.
+                    </p>
+                  </div>
+                </article>
+
+                <article className="lp-card">
+                  <h3 className="lp-heading-5">Recent screened candidates</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Every candidate report exports as a clean PDF ready to share with your panel.
+                  </p>
+
+                  <div className="lp-digest-row">
+                    <div className="lp-digest-top">
+                      <span className="lp-title-4">Rohan Mehta, Backend Engineer</span>
+                      <span className="lp-caption-3 lp-tag">Strong Hire</span>
                     </div>
-                    <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-ink-muted)' }}>
-                      {demo.barLabel}
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Explained Redis hot key mitigation and cache invalidation with exact latency
+                      numbers.
+                    </p>
+                    <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-text-muted)' }}>
+                      8.4 / 10 | 0 integrity flags
                     </span>
                   </div>
 
-                  <div className="lp-ui-split">
-                    <div className="lp-transcript-box">
-                      <p className="lp-caption-3" style={{ color: 'var(--lp-ink-muted)' }}>
-                        VERBATIM PROBING
-                      </p>
-                      {demo.turns.map((turn, idx) => (
-                        <div key={idx} className="lp-turn">
-                          <span
-                            className={
-                              turn.speaker === 'mach'
-                                ? 'lp-turn-label lp-caption-3 mach'
-                                : 'lp-turn-label lp-caption-3'
-                            }
-                          >
-                            {turn.name}
-                          </span>
-                          <p className="lp-body-6" style={{ color: 'var(--lp-ink-soft)' }}>
-                            {turn.text}
-                          </p>
-                        </div>
-                      ))}
+                  <div className="lp-digest-row">
+                    <div className="lp-digest-top">
+                      <span className="lp-title-4">Ananya Verma, Product Manager</span>
+                      <span className="lp-caption-3 lp-tag">Hire</span>
                     </div>
-
-                    <div className="lp-score-col">
-                      <div>
-                        <p className="lp-caption-3" style={{ color: 'var(--lp-ink-muted)' }}>
-                          CALIBRATED SCORE
-                        </p>
-                        <div className="lp-score-big lp-mono">{demo.score}</div>
-                        <p className="lp-caption-3" style={{ color: 'var(--lp-accent)', marginTop: 4 }}>
-                          {demo.verdict}
-                        </p>
-                      </div>
-
-                      <div className="lp-rubric-list">
-                        {demo.rubrics.map((item) => (
-                          <div key={item.label} className="lp-rubric-item">
-                            <div className="lp-rubric-head lp-caption-4">
-                              <span>{item.label}</span>
-                              <span className="lp-mono">{item.score}</span>
-                            </div>
-                            <div className="lp-bar-track" aria-hidden="true">
-                              <div
-                                className="lp-bar-fill"
-                                style={{ transform: `scaleX(${item.ratio})` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Overlapping Right Digest Card (Screen 3 Reference) */}
-                <aside className="lp-ui-card lp-ui-card-floating" aria-label="Screened candidate digest">
-                  <div className="lp-digest-head">
-                    <div>
-                      <h3 className="lp-title-3">Candidate Dossiers</h3>
-                      <p className="lp-caption-4" style={{ color: 'var(--lp-ink-muted)' }}>
-                        Completed first round screens
-                      </p>
-                    </div>
-                    <span className="lp-caption-4 lp-mono lp-digest-date">PDF Ready</span>
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Clear scope trade offs on enterprise onboarding launch and stakeholder
+                      alignment.
+                    </p>
+                    <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-text-muted)' }}>
+                      7.9 / 10 | 0 integrity flags
+                    </span>
                   </div>
 
-                  <div className="lp-digest-list">
-                    <div className="lp-digest-row">
-                      <div className="lp-digest-row-top">
-                        <span className="lp-title-4">Rohan Mehta, Backend</span>
-                        <span className="lp-caption-3 lp-tag-strong">Strong Hire</span>
-                      </div>
-                      <p className="lp-body-6" style={{ color: 'var(--lp-ink-soft)' }}>
-                        Explained Redis hot key mitigation and cache invalidation with exact p99 metrics.
-                      </p>
-                      <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-ink-muted)' }}>
-                        8.4 / 10 · 0 integrity flags
-                      </span>
+                  <div className="lp-digest-row">
+                    <div className="lp-digest-top">
+                      <span className="lp-title-4">Kabir Nair, Full Stack Engineer</span>
+                      <span className="lp-caption-3 lp-tag">Needs Review</span>
                     </div>
-
-                    <div className="lp-digest-row">
-                      <div className="lp-digest-row-top">
-                        <span className="lp-title-4">Ananya Verma, Product</span>
-                        <span className="lp-caption-3 lp-tag-hire">Hire</span>
-                      </div>
-                      <p className="lp-body-6" style={{ color: 'var(--lp-ink-soft)' }}>
-                        Clear scope trade offs on enterprise onboarding launch; strong stakeholder clarity.
-                      </p>
-                      <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-ink-muted)' }}>
-                        7.9 / 10 · 0 integrity flags
-                      </span>
-                    </div>
-
-                    <div className="lp-digest-row">
-                      <div className="lp-digest-row-top">
-                        <span className="lp-title-4">Kabir Nair, Full Stack</span>
-                        <span className="lp-caption-3 lp-tag-review">Needs Review</span>
-                      </div>
-                      <p className="lp-body-6" style={{ color: 'var(--lp-ink-soft)' }}>
-                        Resume claimed Kubernetes ownership but answers stayed high level on probing.
-                      </p>
-                      <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-ink-muted)' }}>
-                        5.2 / 10 · 2 tab switches logged
-                      </span>
-                    </div>
+                    <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                      Resume claimed Kubernetes ownership but answers stayed surface level under
+                      probing.
+                    </p>
+                    <span className="lp-caption-4 lp-mono" style={{ color: 'var(--lp-text-muted)' }}>
+                      5.2 / 10 | 2 tab switches logged
+                    </span>
                   </div>
-                </aside>
+                </article>
               </div>
             </RevealBlock>
           </div>
         </section>
 
-        {/* === MANDATORY B11 WORD-BY-WORD SCROLL TAGLINE REVEAL === */}
+        {/* === MANDATORY B11 TAGLINE REVEAL === */}
         <TaglineRevealSection />
 
-        {/* === FINAL DARK GRAINIENT CTA === */}
-        <section id="pilot" className="lp-cta-band">
+        {/* === HOW IT WORKS === */}
+        <section id="workflow" className="lp-section">
           <div className="lp-container">
             <RevealBlock>
-              <div className="lp-cta-card">
-                <div style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <h2 className="lp-heading-3" style={{ color: '#ffffff' }}>
-                    Hear how candidates think before you book the panel
-                  </h2>
-                  <p className="lp-body-3" style={{ color: 'rgba(250, 246, 249, 0.8)' }}>
-                    Join the free pilot program for your next open role. No credit card required.
-                  </p>
-                </div>
+              <div className="lp-section-head">
+                <h2 className="lp-heading-2">Three steps from role link to shortlist</h2>
+              </div>
 
-                <Link to={primaryHref} className="lp-split-cta">
-                  <span className="lp-split-cta-text">{primaryLabel}</span>
-                  <span className="lp-split-cta-arrow" aria-hidden="true">
-                    →
+              <div className="lp-steps-grid">
+                <article className="lp-step-card">
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 1
                   </span>
-                </Link>
+                  <h3 className="lp-title-2">Configure your role once</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Paste the job description, choose 10 or 30 minutes, select the difficulty bar,
+                    and generate one reusable apply link.
+                  </p>
+                </article>
+
+                <article className="lp-step-card">
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 2
+                  </span>
+                  <h3 className="lp-title-2">Candidates complete live voice screens</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Applicants upload their resume, verify camera and mic, and speak directly with
+                    Mach in fullscreen mode.
+                  </p>
+                </article>
+
+                <article className="lp-step-card">
+                  <span className="lp-caption-4" style={{ color: 'var(--lp-text-muted)' }}>
+                    Step 3
+                  </span>
+                  <h3 className="lp-title-2">Review dossiers and shortlist</h3>
+                  <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
+                    Inspect calibrated scores, verbatim quotes, and integrity signals, then download
+                    the PDF dossier for your panel.
+                  </p>
+                </article>
               </div>
             </RevealBlock>
           </div>
@@ -775,7 +701,7 @@ export default function LandingPage({ user }: LandingPageProps) {
       {/* === FOOTER === */}
       <footer className="lp-footer">
         <div className="lp-container lp-footer-inner">
-          <Link to="/" className="lp-brand-link" style={{ color: 'var(--lp-ink)' }}>
+          <Link to="/" className="lp-brand-link">
             Mach<span className="lp-brand-accent">.</span>
           </Link>
 
@@ -786,7 +712,7 @@ export default function LandingPage({ user }: LandingPageProps) {
             <button type="button" className="lp-footer-btn" onClick={() => setLegalModal('terms')}>
               Terms of use
             </button>
-            <a href="mailto:aman@trymach.dev?subject=Mach%20Pilot%20Access" className="lp-footer-btn">
+            <a href="mailto:aman@trymach.dev?subject=Mach%20Inquiry" className="lp-footer-btn">
               Contact
             </a>
           </div>
@@ -801,14 +727,14 @@ export default function LandingPage({ user }: LandingPageProps) {
           onClick={() => setLegalModal(null)}
         >
           <div
-            className="lp-ui-card"
+            className="lp-card"
             style={{ maxWidth: 500, width: '92%' }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="lp-heading-5">
               {legalModal === 'privacy' ? 'Privacy policy' : 'Terms of use'}
             </h3>
-            <p className="lp-body-6" style={{ color: 'var(--lp-ink-soft)' }}>
+            <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
               {legalModal === 'privacy'
                 ? 'Mach stores account profiles, interview transcripts, resume data, and proctoring telemetry strictly to generate interview reports and recruiter dossiers. Camera verification is disclosed upfront before every recruiter session.'
                 : 'Mach provides AI assisted interview evaluation to support human hiring judgment. Teams should always combine automated dossiers with human review before making employment decisions.'}
@@ -816,8 +742,7 @@ export default function LandingPage({ user }: LandingPageProps) {
             <div>
               <button
                 type="button"
-                className="lp-nav-btn-solid"
-                style={{ background: '#110910', color: '#ffffff', borderColor: '#110910' }}
+                className="lp-btn-primary"
                 onClick={() => setLegalModal(null)}
               >
                 Close
