@@ -5,6 +5,7 @@ import AuthScreen from './components/AuthScreen';
 import CandidateDashboard from './components/CandidateDashboard';
 import Dashboard from './components/Dashboard';
 import InterviewRoom, { type InterviewResult } from './components/InterviewRoom';
+import LandingPage from './components/LandingPage';
 import ReportScreen from './components/ReportScreen';
 import ResetPasswordScreen from './components/ResetPasswordScreen';
 import { getInterview, getMe, getRecruiterInterview, logout } from './lib/api';
@@ -430,6 +431,9 @@ export default function App() {
 
   return (
     <Routes>
+      {/* Public landing page */}
+      <Route path="/" element={<LandingPage user={user} />} />
+
       {/* Public shareable candidate links & password reset (work without auth) */}
       <Route path="/apply/:roleToken" element={<ApplyRoute />} />
       <Route path="/interview/:interviewId" element={<InviteRoute />} />
