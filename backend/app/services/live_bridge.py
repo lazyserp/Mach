@@ -1,6 +1,9 @@
+from array import array
 import asyncio
 import json
 import logging
+import math
+import time
 
 from fastapi import WebSocket, WebSocketDisconnect
 from google import genai
@@ -18,9 +21,58 @@ logger = logging.getLogger("mach.live_bridge")
 
 # Keep strong references to background scoring tasks so asyncio never garbage-collects them early
 _background_scoring_tasks: set[asyncio.Task] = set()
+# Track live background scoring state and waiters so clients can await completion in 1 request
+_scoring_states: dict[str, str] = {}
+_scoring_events: dict[str, asyncio.Event] = {}
 # Prevent concurrent WebSocket sessions on the same interview_id
 _active_interview_sessions: set[str] = set()
 MAX_WS_TEXT_CHARS = 200_000
+SILENCE_FOLLOWUP_SEC = 7.0
+SILENCE_END_SEC = 30.0
+PCM_SPEECH_RMS_THRESHOLD = 400.0
+PCM_OUTPUT_BYTES_PER_SEC = 48_000.0  # 24kHz * 16-bit mono
+
+
+def _pcm16_rms(pcm_bytes: bytes) -> float:
+    """Fast RMS amplitude on 16-bit little-endian mono PCM (subsampled by 4x for low CPU)."""
+    if len(pcm_bytes) < 2:
+        return 0.0
+    usable = len(pcm_bytes) - (len(pcm_bytes) % 2)
+    samples = array("h")
+    samples.frombytes(pcm_bytes[:usable])
+    if not samples:
+        return 0.0
+    step = 4 if len(samples) >= 32 else 1
+    total_sq = 0
+    count = 0
+    for i in range(0, len(samples), step):
+        val = samples[i]
+        total_sq += val * val
+        count += 1
+    return math.sqrt(total_sq / count) if count else 0.0
+
+
+def get_scoring_status(interview_id: str) -> str | None:
+    return _scoring_states.get(interview_id)
+
+
+async def wait_for_scoring(interview_id: str, timeout: float = 25.0) -> str | None:
+    """Await an in-flight background scoring task up to `timeout` seconds (zero polling)."""
+    event = _scoring_events.get(interview_id)
+    if event is None or event.is_set():
+        return _scoring_states.get(interview_id)
+    try:
+        await asyncio.wait_for(event.wait(), timeout=timeout)
+    except asyncio.TimeoutError:
+        pass
+    return _scoring_states.get(interview_id)
+
+
+async def _cleanup_scoring_state(interview_id: str, delay_sec: float = 300.0) -> None:
+    await asyncio.sleep(delay_sec)
+    if _scoring_states.get(interview_id) != "scoring":
+        _scoring_states.pop(interview_id, None)
+        _scoring_events.pop(interview_id, None)
 
 
 def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
@@ -47,7 +99,7 @@ async def _run_background_scoring(
     resume_text: str,
     proctor_snapshots: list[dict] | None = None,
 ) -> None:
-    """Score the completed interview asynchronously in the background and persist to SQLite."""
+    """Score the completed interview asynchronously in the background and persist to DB."""
     try:
         scorecard = await asyncio.wait_for(
             asyncio.to_thread(
@@ -73,24 +125,36 @@ async def _run_background_scoring(
             scorecard=scorecard,
             proctor_snapshots=proctor_snapshots,
         )
+        _scoring_states[interview_id] = "ready"
         logger.info("Background scoring completed for %s", interview_id)
     except asyncio.TimeoutError:
+        _scoring_states[interview_id] = "failed"
         logger.warning("Background scoring timed out after 90s for %s", interview_id)
     except Exception as exc:
+        _scoring_states[interview_id] = "failed"
         logger.warning("Background scoring failed for %s: %s", interview_id, exc)
+    finally:
+        event = _scoring_events.get(interview_id)
+        if event is not None:
+            event.set()
+        cleanup_task = asyncio.create_task(_cleanup_scoring_state(interview_id))
+        _background_scoring_tasks.add(cleanup_task)
+        cleanup_task.add_done_callback(_background_scoring_tasks.discard)
 
 
 def build_live_tools() -> list[types.Tool]:
-    """Send Gemini a typed menu of fast in-memory synchronous tools (prevents double-question turns)."""
+    """Send Gemini a typed menu of synchronous BLOCKING tools (prevents mid-sentence cutoffs on gemini-4-live)."""
     return [
         types.Tool(
             function_declarations=[
                 types.FunctionDeclaration(
                     name="advance_question",
+                    behavior=types.Behavior.BLOCKING,
                     description=(
-                        "Call ONLY after the candidate has answered the current topic (and any "
-                        "follow-ups you asked) and you are ready to move on. Returns the next "
-                        "interview topic. Do not ask a follow-up question in the same turn."
+                        "Call ONLY after the candidate has answered the current topic AND you have "
+                        "probed with at least 1-2 relevant follow-up questions (unless this is the brief "
+                        "intro or the candidate explicitly said they don't know). Never call mid-sentence "
+                        "or in the same turn as a follow-up question."
                     ),
                     parameters=types.Schema(
                         type=types.Type.OBJECT,
@@ -99,12 +163,17 @@ def build_live_tools() -> list[types.Tool]:
                                 type=types.Type.STRING,
                                 description="1-2 sentence summary of how the candidate performed on this topic.",
                             ),
+                            "candidate_declined": types.Schema(
+                                type=types.Type.BOOLEAN,
+                                description="Set to true ONLY if the candidate explicitly said they don't know or asked to skip.",
+                            ),
                         },
                         required=["answer_summary"],
                     ),
                 ),
                 types.FunctionDeclaration(
                     name="end_interview",
+                    behavior=types.Behavior.BLOCKING,
                     description=(
                         "Call ONLY after advance_question returns has_next=false (or time is up). "
                         "After calling this tool, deliver your warm 1-2 sentence closing goodbye."
@@ -157,7 +226,7 @@ def build_live_config(
                 start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
                 end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
                 prefix_padding_ms=250,
-                silence_duration_ms=1400,
+                silence_duration_ms=1800,
             )
         ),
         # Enables continuous >15 min audio sessions (required for 30-min interviews)
@@ -248,17 +317,37 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     resumption_handle: str | None = None
     active_model_session = None
     session_ready_sent = False
+    silence_state: dict[str, float | int | bool | None] = {
+        "mach_speaking": True,
+        "waiting_since": None,
+        "continuous_silence_since": None,
+        "nudge_sent": False,
+        "voiced_frames": 0,
+        "mach_turn_audio_bytes": 0,
+        "mach_turn_started_at": None,
+        "ending_for_silence": False,
+    }
+
+    def _reset_candidate_silence() -> None:
+        silence_state["waiting_since"] = None
+        silence_state["continuous_silence_since"] = None
+        silence_state["nudge_sent"] = False
+        silence_state["voiced_frames"] = 0
 
     async def handle_tool_calls(model_session, tool_call) -> None:
         responses: list[types.FunctionResponse] = []
         for fc in tool_call.function_calls:
             args = fc.args or {}
             if fc.name == "advance_question":
-                result = interview.advance_question(args.get("answer_summary", ""))
-                await _safe_send_json(
-                    websocket,
-                    {"type": "progress", "progress": interview.get_progress()},
+                result = interview.advance_question(
+                    args.get("answer_summary", ""),
+                    candidate_declined=bool(args.get("candidate_declined", False)),
                 )
+                if result.get("advanced", True):
+                    await _safe_send_json(
+                        websocket,
+                        {"type": "progress", "progress": interview.get_progress()},
+                    )
             elif fc.name == "end_interview":
                 result = interview.end_interview(args.get("closing_note", ""))
             else:
@@ -284,12 +373,27 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     return
 
                 if msg.get("bytes"):
+                    pcm_data = msg["bytes"]
+                    # Reset silence tracking immediately when candidate speaks after Mach finishes playing
+                    wait_since = silence_state["waiting_since"]
+                    if (
+                        not silence_state["mach_speaking"]
+                        and isinstance(wait_since, float)
+                        and time.monotonic() >= wait_since
+                    ):
+                        if _pcm16_rms(pcm_data) >= PCM_SPEECH_RMS_THRESHOLD:
+                            silence_state["voiced_frames"] = int(silence_state["voiced_frames"] or 0) + 1
+                            if int(silence_state["voiced_frames"] or 0) >= 2:
+                                _reset_candidate_silence()
+                        else:
+                            silence_state["voiced_frames"] = 0
+
                     session = active_model_session
                     if session is not None:
                         try:
                             await session.send_realtime_input(
                                 audio=types.Blob(
-                                    data=msg["bytes"],
+                                    data=pcm_data,
                                     mime_type="audio/pcm;rate=16000",
                                 )
                             )
@@ -385,6 +489,96 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             interview.end_interview("Interview time limit reached.")
             stop_event.set()
 
+    async def silence_watcher() -> None:
+        """Follow up after ~7s of candidate silence; end interview after 30s of continuous silence."""
+        while not stop_event.is_set() and not interview.is_finished:
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=0.5)
+                return
+            except asyncio.TimeoutError:
+                pass
+
+            if stop_event.is_set() or interview.is_finished:
+                return
+
+            now = time.monotonic()
+            cont_since = silence_state["continuous_silence_since"]
+            wait_since = silence_state["waiting_since"]
+            session = active_model_session
+            if session is None:
+                continue
+
+            # 1. 30s of continuous silence from the candidate -> wrap up and end interview
+            if isinstance(cont_since, float) and (now - cont_since) >= SILENCE_END_SEC:
+                logger.info(
+                    "Continuous candidate silence reached %.1fs for %s; ending interview.",
+                    now - cont_since,
+                    interview_id,
+                )
+                silence_state["ending_for_silence"] = True
+                interview.end_interview(
+                    "Interview ended automatically due to 30 seconds of continuous candidate silence."
+                )
+                try:
+                    await session.send_client_content(
+                        turns=types.Content(
+                            role="user",
+                            parts=[
+                                types.Part(
+                                    text=(
+                                        "[System notice: The candidate has been completely silent "
+                                        "for 30 seconds. Politely wrap up in 1 short sentence and "
+                                        "say goodbye—do not ask any further questions.]"
+                                    )
+                                )
+                            ],
+                        ),
+                        turn_complete=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Failed to send silence-end wrap-up: %s", exc)
+                    stop_event.set()
+                    return
+
+                # Ensure session ends promptly even if goodbye audio doesn't arrive
+                try:
+                    await asyncio.wait_for(stop_event.wait(), timeout=6.5)
+                except asyncio.TimeoutError:
+                    stop_event.set()
+                return
+
+            # 2. ~7s of complete silence -> Mach checks in with a natural follow-up
+            if (
+                not silence_state["mach_speaking"]
+                and not silence_state["nudge_sent"]
+                and isinstance(wait_since, float)
+                and (now - wait_since) >= SILENCE_FOLLOWUP_SEC
+            ):
+                silence_state["nudge_sent"] = True
+                silence_state["mach_speaking"] = True
+                silence_state["waiting_since"] = None
+                try:
+                    await session.send_client_content(
+                        turns=types.Content(
+                            role="user",
+                            parts=[
+                                types.Part(
+                                    text=(
+                                        "[System notice: The candidate has been completely silent "
+                                        "for about 7 seconds. Ask a brief, natural 1-sentence "
+                                        "follow-up or gently rephrase/prompt them to help them get "
+                                        "started—stay on the current topic and do not advance yet.]"
+                                    )
+                                )
+                            ],
+                        ),
+                        turn_complete=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Failed to send 7s silence follow-up: %s", exc)
+                    silence_state["mach_speaking"] = False
+                    silence_state["waiting_since"] = now
+
     async def run_model_loop(model_session, reconnect_event: asyncio.Event) -> None:
         nonlocal resumption_handle
         candidate_buf: list[str] = []
@@ -449,9 +643,14 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
 
                     if sc.interrupted:
                         await flush_turn("mach", mach_buf)
+                        silence_state["mach_speaking"] = False
+                        silence_state["mach_turn_audio_bytes"] = 0
+                        silence_state["mach_turn_started_at"] = None
+                        _reset_candidate_silence()
                         await _safe_send_json(websocket, {"type": "interrupted"})
 
                     if sc.input_transcription and sc.input_transcription.text:
+                        _reset_candidate_silence()
                         candidate_buf.append(sc.input_transcription.text)
                         live_cand = "".join(candidate_buf).strip()
                         if live_cand:
@@ -465,6 +664,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                             )
 
                     if sc.output_transcription and sc.output_transcription.text:
+                        silence_state["mach_speaking"] = True
+                        silence_state["waiting_since"] = None
                         await flush_turn("candidate", candidate_buf)
                         mach_buf.append(sc.output_transcription.text)
                         live_mach = "".join(mach_buf).strip()
@@ -481,18 +682,43 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                     if sc.model_turn:
                         for part in sc.model_turn.parts:
                             if part.inline_data and part.inline_data.data:
-                                if ending_after_turn:
+                                silence_state["mach_speaking"] = True
+                                silence_state["waiting_since"] = None
+                                if silence_state["mach_turn_started_at"] is None:
+                                    silence_state["mach_turn_started_at"] = time.monotonic()
+                                silence_state["mach_turn_audio_bytes"] = (
+                                    int(silence_state["mach_turn_audio_bytes"] or 0)
+                                    + len(part.inline_data.data)
+                                )
+                                if ending_after_turn or silence_state["ending_for_silence"]:
                                     closing_audio_seen = True
                                 await _safe_send_bytes(websocket, part.inline_data.data)
 
                     if sc.turn_complete:
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
-                        if ending_after_turn:
+                        if ending_after_turn or silence_state["ending_for_silence"]:
                             # Give the browser audio buffer a brief moment to finish playing Mach's goodbye
                             await asyncio.sleep(1.5 if closing_audio_seen else 0.6)
                             stop_event.set()
                             return
+
+                        # Estimate exact moment browser finishes playing Mach's audio turn
+                        now_mono = time.monotonic()
+                        rem_playback = 0.0
+                        turn_started = silence_state["mach_turn_started_at"]
+                        turn_bytes = int(silence_state["mach_turn_audio_bytes"] or 0)
+                        if isinstance(turn_started, float) and turn_bytes > 0:
+                            audio_dur = turn_bytes / PCM_OUTPUT_BYTES_PER_SEC
+                            elapsed_play = now_mono - turn_started
+                            rem_playback = max(0.0, audio_dur - elapsed_play) + 0.4
+                        silence_state["mach_turn_audio_bytes"] = 0
+                        silence_state["mach_turn_started_at"] = None
+                        silence_state["mach_speaking"] = False
+                        ready_at = now_mono + rem_playback
+                        silence_state["waiting_since"] = ready_at
+                        if silence_state["continuous_silence_since"] is None:
+                            silence_state["continuous_silence_since"] = ready_at
         except Exception as exc:
             await flush_turn("candidate", candidate_buf)
             await flush_turn("mach", mach_buf)
@@ -513,6 +739,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
 
     browser_task = asyncio.create_task(browser_to_model())
     timer_task = asyncio.create_task(time_keeper())
+    silence_task = asyncio.create_task(silence_watcher())
 
     try:
         max_resumes = 6
@@ -583,10 +810,10 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     finally:
         _active_interview_sessions.discard(interview_id)
         stop_event.set()
-        for t in (browser_task, timer_task):
+        for t in (browser_task, timer_task, silence_task):
             if not t.done():
                 t.cancel()
-        await asyncio.gather(browser_task, timer_task, return_exceptions=True)
+        await asyncio.gather(browser_task, timer_task, silence_task, return_exceptions=True)
 
         # Save the completed transcript immediately so the candidate isn't kept waiting
         db.save_interview_results(
@@ -599,8 +826,10 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             proctor_snapshots=interview.proctor_snapshots,
         )
 
-        # Fire-and-forget scoring in the background (updates scorecard_json in SQLite when ready)
+        # Fire-and-forget scoring in the background (updates scorecard_json in DB when ready)
         if interview.transcript:
+            _scoring_states[interview_id] = "scoring"
+            _scoring_events[interview_id] = asyncio.Event()
             scoring_task = asyncio.create_task(
                 _run_background_scoring(
                     interview_id=interview_id,
