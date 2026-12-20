@@ -7,7 +7,7 @@ interface LandingPageProps {
   user: User | null;
 }
 
-type DemoMode = 'technical' | 'general' | 'ssb';
+type DemoMode = 'technical' | 'general' | 'leadership';
 
 interface DemoScenario {
   id: DemoMode;
@@ -58,7 +58,7 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
   },
   general: {
     id: 'general',
-    label: 'General hiring',
+    label: 'Product and Ops',
     roleTitle: 'Product Manager',
     duration: '30 mins · Standard',
     proctorStatus: 'Proctored · Single Face · Gaze OK',
@@ -89,38 +89,38 @@ const DEMO_SCENARIOS: Record<DemoMode, DemoScenario> = {
     ],
     proctorNote: 'Fullscreen maintained throughout session. Resume claims verified against examples.',
   },
-  ssb: {
-    id: 'ssb',
-    label: 'SSB Interview',
-    roleTitle: 'SSB CDS Interview',
-    duration: '30 mins · Colonel IO',
-    proctorStatus: 'PIQ DIPR 107 A Loaded · Active',
-    verdict: 'Recommended · 85%',
+  leadership: {
+    id: 'leadership',
+    label: 'Leadership',
+    roleTitle: 'Engineering Manager',
+    duration: '30 mins · Bar Raiser',
+    proctorStatus: 'Proctored · Single Face · Gaze OK',
+    verdict: 'Strong Hire · 85%',
     score: '8.2 / 10',
     turns: [
       {
         speaker: 'mach',
-        name: 'Mach IO',
-        text: 'Your father served in the Army, yet you listed Air Force first on your PIQ. Explain that choice directly.',
+        name: 'Mach',
+        text: 'Tell me about a time a senior engineer on your team disagreed with your roadmap. How did you resolve it?',
       },
       {
         speaker: 'candidate',
         name: 'Arjun Rawat',
-        text: 'Sir, my father taught me service discipline, and my engineering project in flight telemetry drew me toward aviation operations.',
+        text: 'We ran a two day prototype comparing both approaches against latency targets, and the benchmark settled the debate cleanly.',
       },
       {
         speaker: 'mach',
-        name: 'Mach IO',
-        text: 'Right. Now suppose police detain you over an unattended bag at a station and CCTV is broken. What is your exact next step?',
+        name: 'Mach',
+        text: 'Right. What happened to team morale if their approach lost, and how did you follow up afterward?',
       },
     ],
     rubrics: [
-      { label: 'Effective intelligence and reasoning', score: '2.6 / 3', ratio: 0.87 },
-      { label: 'Power of expression and recall', score: '2.5 / 3', ratio: 0.83 },
-      { label: 'Social adaptability and maturity', score: '2.4 / 3', ratio: 0.8 },
-      { label: 'Composure under stress', score: '2.5 / 3', ratio: 0.83 },
+      { label: 'Decision clarity under ambiguity', score: '2.6 / 3', ratio: 0.87 },
+      { label: 'Team ownership and coaching', score: '2.5 / 3', ratio: 0.83 },
+      { label: 'Conflict resolution maturity', score: '2.4 / 3', ratio: 0.8 },
+      { label: 'Executive communication', score: '2.5 / 3', ratio: 0.83 },
     ],
-    proctorNote: 'PIQ consistency verified across education, NCC, and hobbies. Strong composure under pressure.',
+    proctorNote: 'Resume leadership claims verified with concrete metrics and zero integrity flags.',
   },
 };
 
@@ -130,33 +130,6 @@ const TAGLINE_WORDS =
   'Every candidate gets a fair, probing voice conversation. Every hiring team gets verified signal in minutes, not weeks.'.split(
     ' ',
   );
-
-const FAQ_ITEMS = [
-  {
-    q: 'Does Mach sound like a scripted chatbot?',
-    a: 'No. Mach runs on live native audio streaming so candidates can pause to think, interrupt naturally, and answer in their own words. Mach listens to every answer and probes deeper into specifics instead of reading a static list of questions.',
-  },
-  {
-    q: 'How does Mach verify claims on a resume or PIQ?',
-    a: 'Before the call begins, Mach plans targeted questions around the candidate resume or DIPR 107 A PIQ. During the call, Mach drills two to three levels deep into vague claims, and after the call, the scoring engine cross checks resume claims against verbatim transcript quotes.',
-  },
-  {
-    q: 'What does live AI proctoring detect?',
-    a: 'During recruiter sessions, Mach monitors camera presence, multiple faces, sustained gaze off screen, tab switches, fullscreen exits, and clipboard activity. Mach can calmly address integrity issues aloud during the interview and attaches timestamped snapshots to the recruiter dossier.',
-  },
-  {
-    q: 'How long are interviews and how fast is the report ready?',
-    a: 'You choose between focused 10 minute screens and full 30 minute deep interviews. Scoring runs in parallel right as the call ends, producing calibrated rubric scores, quotes, and a downloadable PDF dossier within seconds.',
-  },
-  {
-    q: 'Can candidates practice for SSB interviews too?',
-    a: 'Yes. Mach includes a dedicated SSB Interview mode with a saved DIPR 107 A PIQ form, entry specific probing for NDA, TES, CDS, AFCAT, and NCC, rapid fire CIQ rounds, escalating stress dilemmas, and an OLQ debrief report.',
-  },
-  {
-    q: 'How does the free pilot program work?',
-    a: 'Founders and hiring teams can test Mach on an open role at zero cost during the pilot, with no credit card required. Candidates can also sign up directly to run practice interviews and download their reports.',
-  },
-];
 
 function useRevealRef() {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -262,7 +235,6 @@ function TaglineRevealSection() {
 
 export default function LandingPage({ user }: LandingPageProps) {
   const [activeDemo, setActiveDemo] = useState<DemoMode>('technical');
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
@@ -305,9 +277,6 @@ export default function LandingPage({ user }: LandingPageProps) {
             <a href="#modes" className="lp-nav-link lp-title-4">
               Modes
             </a>
-            <a href="#faq" className="lp-nav-link lp-title-4">
-              FAQ
-            </a>
           </div>
 
           <div className="lp-nav-actions">
@@ -342,7 +311,6 @@ export default function LandingPage({ user }: LandingPageProps) {
           { label: 'Features', href: '#features' },
           { label: 'How it works', href: '#how-it-works' },
           { label: 'Modes', href: '#modes' },
-          { label: 'FAQ', href: '#faq' },
         ].map((item, idx) => (
           <a
             key={item.href}
@@ -375,7 +343,7 @@ export default function LandingPage({ user }: LandingPageProps) {
             <div className="lp-hero-copy">
               <div className="lp-eyebrow lp-caption-4">
                 <span className="lp-eyebrow-dot" aria-hidden="true" />
-                <span>Live voice AI interviewer for hiring teams and SSB aspirants</span>
+                <span>Live voice AI interviewer for modern hiring teams</span>
               </div>
 
               <h1 className="lp-heading-1 lp-hero-title">
@@ -385,8 +353,8 @@ export default function LandingPage({ user }: LandingPageProps) {
               </h1>
 
               <p className="lp-body-3 lp-hero-sub">
-                Mach conducts natural 10 or 30 minute spoken interviews tailored to each resume or
-                PIQ, calls out integrity issues live, and delivers an evidence backed PDF dossier
+                Mach conducts natural 10 or 30 minute spoken interviews tailored to each candidate
+                resume, calls out integrity issues live, and delivers an evidence backed PDF dossier
                 the moment the call ends.
               </p>
 
@@ -693,8 +661,8 @@ export default function LandingPage({ user }: LandingPageProps) {
           <div className="lp-container">
             <RevealBlock>
               <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">Specialized modes</p>
-                <h2 className="lp-heading-2">One engine calibrated for engineering, hiring, and SSB</h2>
+                <p className="lp-caption-3 lp-section-label">Hiring tracks</p>
+                <h2 className="lp-heading-2">One voice engine calibrated for every role on your team</h2>
               </div>
 
               <div className="lp-modes-grid">
@@ -711,7 +679,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
                 <article className="lp-step-card">
                   <p className="lp-caption-3" style={{ color: 'var(--lp-text-muted)' }}>
-                    ALL ROLES
+                    PRODUCT AND OPS
                   </p>
                   <h3 className="lp-title-2">General hiring</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
@@ -722,48 +690,14 @@ export default function LandingPage({ user }: LandingPageProps) {
 
                 <article className="lp-step-card">
                   <p className="lp-caption-3" style={{ color: 'var(--lp-accent)' }}>
-                    DEFENCE ASPIRANTS
+                    SENIOR ROLES
                   </p>
-                  <h3 className="lp-title-2">SSB Personal Interview</h3>
+                  <h3 className="lp-title-2">Bar Raiser depth</h3>
                   <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
-                    Saved official DIPR 107 A PIQ form, entry specific IO questioning for NDA and
-                    CDS, rapid fire CIQ rounds, stress dilemmas, and OLQ debriefs.
+                    Applies sharper follow up pressure for staff and lead hires, testing ambiguity,
+                    ownership, and crisp decision making under scrutiny.
                   </p>
                 </article>
-              </div>
-            </RevealBlock>
-          </div>
-        </section>
-
-        {/* === FAQ === */}
-        <section id="faq" className="lp-section">
-          <div className="lp-container">
-            <RevealBlock>
-              <div className="lp-section-head">
-                <p className="lp-caption-3 lp-section-label">Questions</p>
-                <h2 className="lp-heading-2">Answers before you start</h2>
-              </div>
-
-              <div className="lp-faq-list">
-                {FAQ_ITEMS.map((item, idx) => {
-                  const isOpen = openFaq === idx;
-                  return (
-                    <div key={item.q} className={isOpen ? 'lp-faq-item open' : 'lp-faq-item'}>
-                      <button
-                        type="button"
-                        className="lp-faq-trigger lp-title-3"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      >
-                        <span>{item.q}</span>
-                        <span className="lp-faq-plus lp-title-2" aria-hidden="true">
-                          +
-                        </span>
-                      </button>
-                      {isOpen && <div className="lp-faq-body lp-body-6">{item.a}</div>}
-                    </div>
-                  );
-                })}
               </div>
             </RevealBlock>
           </div>
@@ -799,7 +733,7 @@ export default function LandingPage({ user }: LandingPageProps) {
               Mach<span className="lp-nav-dot">.</span>
             </Link>
             <p className="lp-caption-2" style={{ color: 'var(--lp-text-muted)', marginTop: 4 }}>
-              Live voice AI interviews for hiring teams and SSB aspirants.
+              Live voice AI interviews for modern hiring teams.
             </p>
           </div>
 
@@ -846,7 +780,7 @@ export default function LandingPage({ user }: LandingPageProps) {
             </h3>
             <p className="lp-body-6" style={{ color: 'var(--lp-text-soft)' }}>
               {legalModal === 'privacy'
-                ? 'Mach stores your account profile, interview transcripts, PIQ data, and proctoring telemetry strictly to generate your interview reports and recruiter dossiers. Recruiter sessions disclose camera verification upfront before the interview begins.'
+                ? 'Mach stores your account profile, interview transcripts, resume data, and proctoring telemetry strictly to generate your interview reports and recruiter dossiers. Recruiter sessions disclose camera verification upfront before the interview begins.'
                 : 'Mach provides AI assisted interview evaluation and practice debriefs to support human judgment. Hiring teams should always combine automated dossiers with human review before making employment decisions.'}
             </p>
             <div>
