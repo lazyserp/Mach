@@ -1,7 +1,31 @@
 export type InterviewMode = 'practice' | 'recruiter';
 export type InterviewDuration = 10 | 30;
-export type InterviewType = 'general' | 'technical';
+export type InterviewType = 'general' | 'technical' | 'ssb';
 export type InterviewDifficulty = 'foundational' | 'standard' | 'bar_raiser';
+export type SsbEntryType = 'NDA' | 'TES' | 'CDS' | 'AFCAT' | 'TGC_SSC_TECH' | 'NCC_SPECIAL';
+export type SsbService = 'Army' | 'Air Force' | 'Navy';
+
+export interface CandidatePiq {
+  entry_type: SsbEntryType;
+  preferred_service: SsbService;
+  hometown: string;
+  current_city: string;
+  age: string;
+  education_10th: string;
+  education_12th: string;
+  graduation: string;
+  current_status: string;
+  father_occupation: string;
+  mother_occupation: string;
+  siblings: string;
+  hobbies_interests: string;
+  sports_fitness: string;
+  positions_of_responsibility: string;
+  ncc_achievements: string;
+  previous_ssb_attempts: string;
+  strengths_weaknesses: string;
+  extra_notes: string;
+}
 
 export interface CreateInterviewPayload {
   job_description: string;
@@ -159,6 +183,7 @@ export interface InterviewSummary {
 export interface InterviewDetail {
   id: string;
   mode: InterviewMode;
+  interview_type?: InterviewType;
   status: string;
   scoring_status?: 'scoring' | 'ready' | 'failed' | 'none';
   candidate_name: string;

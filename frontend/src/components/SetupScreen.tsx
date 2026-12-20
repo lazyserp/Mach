@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { createInterview, parseResume } from '../lib/api';
+import { createInterview, getCandidatePiq, parseResume, saveCandidatePiq } from '../lib/api';
 import type {
+  CandidatePiq,
   CreateInterviewResponse,
   InterviewDifficulty,
   InterviewDuration,
@@ -8,6 +9,7 @@ import type {
   UserRole,
 } from '../types/interview';
 import InterviewLoader from './InterviewLoader';
+import PiqForm, { buildSsbJobDescription, DEFAULT_PIQ, formatPiqAsText } from './PiqForm';
 
 const DURATION_OPTIONS: Array<{ value: InterviewDuration; label: string }> = [
   { value: 10, label: '10 mins' },
@@ -17,6 +19,7 @@ const DURATION_OPTIONS: Array<{ value: InterviewDuration; label: string }> = [
 const TYPE_OPTIONS: Array<{ value: InterviewType; label: string }> = [
   { value: 'general', label: 'Any Role' },
   { value: 'technical', label: 'Technical' },
+  { value: 'ssb', label: 'SSB' },
 ];
 
 const DIFFICULTY_OPTIONS: Array<{ value: InterviewDifficulty; label: string }> = [
@@ -76,8 +79,46 @@ export default function SetupScreen({
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [additionalNotes, setAdditionalNotes] = useState(initialNotes);
+  const [piq, setPiq] = useState<CandidatePiq>(DEFAULT_PIQ);
+  const [savingPiq, setSavingPiq] = useState(false);
+  const [piqSavedNotice, setPiqSavedNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const isSsb = interviewType === 'ssb';
+
+  // Auto-load candidate's saved PIQ from their profile once
+  useEffect(() => {
+    if (isRecruiter) return;
+    let active = true;
+    void getCandidatePiq()
+      .then((saved) => {
+        if (active && saved && Object.keys(saved).length > 0) {
+          setPiq((prev) => ({ ...prev, ...saved }));
+        }
+      })
+      .catch(() => {
+        // Ignore if no PIQ saved yet
+      });
+    return () => {
+      active = false;
+    };
+  }, [isRecruiter]);
+
+  async function handleSavePiq() {
+    if (isRecruiter || savingPiq) return;
+    setSavingPiq(true);
+    setPiqSavedNotice('');
+    try {
+      await saveCandidatePiq(piq);
+      setPiqSavedNotice('Saved ✓');
+      window.setTimeout(() => setPiqSavedNotice(''), 3000);
+    } catch {
+      setPiqSavedNotice('Save failed');
+    } finally {
+      setSavingPiq(false);
+    }
+  }
 
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -149,9 +190,21 @@ export default function SetupScreen({
     setLoading(true);
 
     try {
+      let finalJd = jobDescription;
+      let finalResume = resumeText;
+
+      if (isSsb) {
+        if (!isRecruiter) {
+          // Persist PIQ silently so candidate never has to re-enter it
+          void saveCandidatePiq(piq).catch(() => {});
+        }
+        finalJd = buildSsbJobDescription(piq);
+        finalResume = formatPiqAsText(piq, candidateName.trim() || defaultName || 'Candidate');
+      }
+
       const res = await createInterview({
-        job_description: jobDescription,
-        resume_text: resumeText,
+        job_description: finalJd,
+        resume_text: finalResume,
         mode: isRecruiter ? 'recruiter' : 'practice',
         candidate_name: candidateName,
         duration_minutes: durationMinutes,
@@ -259,7 +312,7 @@ export default function SetupScreen({
               <div className="field">
                 <label className="field-label-clean">Interview mode</label>
                 <div
-                  className="option-tile-row cols-2"
+                  className="option-tile-row cols-3"
                   role="radiogroup"
                   aria-label="Interview mode"
                 >
@@ -322,85 +375,97 @@ export default function SetupScreen({
             </div>
           </div>
 
-          {/* Section 3: Job context & resume */}
+          {/* Section 3: Job context & resume OR SSB PIQ Form */}
           <div className="role-form-section">
-            <h2 className="role-section-title">Job context &amp; resume</h2>
-
-            <div className="field">
-              <label htmlFor="setup-jd" className="field-label-clean">
-                Job description
-              </label>
-              <textarea
-                id="setup-jd"
-                rows={4}
-                required
-                minLength={20}
-                placeholder="Paste the job description, key responsibilities, and must-have skills..."
-                value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
+            {isSsb ? (
+              <PiqForm
+                value={piq}
+                onChange={setPiq}
+                onSave={!isRecruiter ? () => void handleSavePiq() : undefined}
+                saving={savingPiq}
+                savedNotice={piqSavedNotice}
               />
-            </div>
+            ) : (
+              <>
+                <h2 className="role-section-title">Job context &amp; resume</h2>
 
-            <div className="field">
-              <label htmlFor="setup-resume" className="field-label-clean">
-                {isRecruiter ? "Candidate's resume" : 'Your resume'}
-              </label>
+                <div className="field">
+                  <label htmlFor="setup-jd" className="field-label-clean">
+                    Job description
+                  </label>
+                  <textarea
+                    id="setup-jd"
+                    rows={4}
+                    required
+                    minLength={20}
+                    placeholder="Paste the job description, key responsibilities, and must-have skills..."
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                  />
+                </div>
 
-              <label
-                className={[
-                  'upload-zone',
-                  isDragging ? 'dragging' : '',
-                  uploadedFileName ? 'has-file' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  void handleResumeFile(e.dataTransfer.files?.[0]);
-                }}
-              >
-                <input
-                  type="file"
-                  accept=".pdf,.docx,.txt"
-                  hidden
-                  disabled={uploadingResume}
-                  onChange={(e) => {
-                    void handleResumeFile(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-                <span className="upload-zone-title">
-                  {uploadingResume
-                    ? 'Extracting resume text...'
-                    : uploadedFileName
-                      ? `Loaded: ${uploadedFileName} · Click or drop to replace`
-                      : 'Drop PDF or DOCX resume here, or click to browse'}
-                </span>
-                <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
-              </label>
+                <div className="field">
+                  <label htmlFor="setup-resume" className="field-label-clean">
+                    {isRecruiter ? "Candidate's resume" : 'Your resume'}
+                  </label>
 
-              <div className="upload-or-divider" aria-hidden="true">
-                <span>or paste text</span>
-              </div>
+                  <label
+                    className={[
+                      'upload-zone',
+                      isDragging ? 'dragging' : '',
+                      uploadedFileName ? 'has-file' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragging(false);
+                      void handleResumeFile(e.dataTransfer.files?.[0]);
+                    }}
+                  >
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.txt"
+                      hidden
+                      disabled={uploadingResume}
+                      onChange={(e) => {
+                        void handleResumeFile(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                    <span className="upload-zone-title">
+                      {uploadingResume
+                        ? 'Extracting resume text...'
+                        : uploadedFileName
+                          ? `Loaded: ${uploadedFileName} · Click or drop to replace`
+                          : 'Drop PDF or DOCX resume here, or click to browse'}
+                    </span>
+                    <span className="upload-zone-sub">PDF, DOCX, or TXT · Max 5 MB</span>
+                  </label>
 
-              <textarea
-                id="setup-resume"
-                rows={5}
-                required
-                minLength={20}
-                placeholder="Paste resume highlights and projects (or upload a file above to auto-fill)..."
-                value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
-              />
-            </div>
+                  <div className="upload-or-divider" aria-hidden="true">
+                    <span>or paste text</span>
+                  </div>
 
-            <div className="field" style={{ marginBottom: 0 }}>
+                  <textarea
+                    id="setup-resume"
+                    rows={5}
+                    required
+                    minLength={20}
+                    placeholder="Paste resume highlights and projects (or upload a file above to auto-fill)..."
+                    value={resumeText}
+                    onChange={(e) => setResumeText(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="field" style={{ marginTop: isSsb ? 16 : 0, marginBottom: 0 }}>
               <label htmlFor="setup-notes" className="field-label-clean">
                 Additional notes <span className="field-optional">Optional</span>
               </label>
@@ -409,9 +474,11 @@ export default function SetupScreen({
                 rows={2}
                 maxLength={1500}
                 placeholder={
-                  isRecruiter
-                    ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct...'
-                    : 'e.g. Focus more on backend projects or behavioral questions...'
+                  isSsb
+                    ? 'e.g. Drill harder on current affairs, previous Conference Out, or railway stress dilemmas...'
+                    : isRecruiter
+                      ? 'e.g. Forgive minor syntax mistakes; focus heavily on debugging instinct...'
+                      : 'e.g. Focus more on backend projects or behavioral questions...'
                 }
                 value={additionalNotes}
                 onChange={(e) => setAdditionalNotes(e.target.value)}

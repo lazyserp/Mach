@@ -356,6 +356,7 @@ function ReportRoute({ user }: { user: User }) {
       roleTitle={detail.role_title}
       candidateName={detail.candidate_name || 'Candidate'}
       isRecruiter={user.role === 'recruiter'}
+      interviewType={detail.interview_type ?? 'general'}
       scorecard={detail.scorecard ?? null}
       transcript={detail.transcript ?? []}
       answerNotes={detail.answer_notes ?? []}

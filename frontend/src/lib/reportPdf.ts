@@ -10,6 +10,7 @@ export interface ReportPdfInput {
   roleTitle: string;
   candidateName: string;
   isRecruiter: boolean;
+  interviewType?: 'general' | 'technical' | 'ssb';
   scorecard: Scorecard | null;
   transcript: TranscriptTurn[];
   answerNotes?: Array<{ section: string; question: string; summary: string }>;
@@ -36,7 +37,13 @@ function slugify(value: string): string {
     .slice(0, 40);
 }
 
-function formatRecommendation(value: string, isRecruiter: boolean): string {
+function formatRecommendation(value: string, isRecruiter: boolean, isSsb = false): string {
+  if (isSsb) {
+    if (value === 'strong_hire') return 'Recommended';
+    if (value === 'hire') return 'High Potential';
+    if (value === 'lean_no_hire') return 'Needs OLQ Prep';
+    return 'Early Stage';
+  }
   if (!isRecruiter) {
     if (value === 'strong_hire') return 'Interview Ready';
     if (value === 'hire') return 'Solid Readiness';
@@ -134,6 +141,7 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
     roleTitle,
     candidateName,
     isRecruiter,
+    interviewType = 'general',
     scorecard,
     transcript,
     answerNotes = [],
@@ -142,6 +150,7 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
     closingNote,
   } = input;
 
+  const isSsb = interviewType === 'ssb';
   const evidence = scorecard?.evidence ?? null;
   const resolvedProctor = proctorReport ?? scorecard?.proctor_report ?? null;
 
@@ -154,7 +163,11 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
   doc.setTextColor(...accent);
   doc.text('.', marginX + machWidth, y);
 
-  const badgeLabel = isRecruiter ? 'RECRUITER DOSSIER' : 'PRACTICE REPORT';
+  const badgeLabel = isSsb
+    ? 'SSB OLQ REPORT'
+    : isRecruiter
+      ? 'RECRUITER DOSSIER'
+      : 'PRACTICE REPORT';
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...muted);
@@ -204,7 +217,7 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
 
   const metaX = marginX + 150;
   if (scorecard) {
-    const recLabel = formatRecommendation(scorecard.recommendation, isRecruiter);
+    const recLabel = formatRecommendation(scorecard.recommendation, isRecruiter, isSsb);
     const confPct = Math.round(scorecard.recommendation_confidence * 100);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
@@ -236,7 +249,7 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
 
   // === Rubric Breakdown ===
   if (scorecard && scorecard.rubric_scores.length > 0) {
-    drawSectionHeading('Rubric Breakdown');
+    drawSectionHeading(isSsb ? 'OLQ Breakdown' : 'Rubric Breakdown');
     for (const item of scorecard.rubric_scores) {
       ensureSpace(30);
       const ratio = item.max_score > 0 ? Math.max(0, Math.min(1, item.score / item.max_score)) : 0;
@@ -313,7 +326,7 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
 
   // === Resume-vs-Interview Consistency ===
   if (evidence && evidence.consistency_checks.length > 0) {
-    drawSectionHeading('Resume-vs-Interview Consistency');
+    drawSectionHeading(isSsb ? 'PIQ-vs-Interview Consistency' : 'Resume-vs-Interview Consistency');
     for (const item of evidence.consistency_checks) {
       const verdict = item.verdict.toUpperCase();
       drawWrappedText(`[${verdict}] ${item.claim}`, { size: 9.5, bold: true, after: 2 });
@@ -359,7 +372,13 @@ export async function downloadInterviewReportPdf(input: ReportPdfInput): Promise
 
   // === Suggested Follow-Ups / Prep Focus ===
   if (evidence && evidence.suggested_followups.length > 0) {
-    drawSectionHeading(isRecruiter ? 'Suggested Round-2 Follow-Ups' : 'Recommended Prep Focus');
+    drawSectionHeading(
+      isSsb
+        ? 'Top Actionable Fixes for Next SSB'
+        : isRecruiter
+          ? 'Suggested Round-2 Follow-Ups'
+          : 'Recommended Prep Focus',
+    );
     evidence.suggested_followups.forEach((q, idx) => {
       drawWrappedText(`${idx + 1}. ${q}`, { size: 9.5, indent: 6, after: 5 });
     });

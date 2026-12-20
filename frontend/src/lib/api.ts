@@ -1,6 +1,7 @@
 import type {
   ApplyToRolePayload,
   CandidateInsights,
+  CandidatePiq,
   CreateInterviewPayload,
   CreateInterviewResponse,
   CreateRolePayload,
@@ -114,6 +115,19 @@ export async function listMyInterviews(): Promise<InterviewSummary[]> {
 
 export async function getCandidateInsights(): Promise<CandidateInsights> {
   return apiFetch('/api/candidate/insights');
+}
+
+export async function getCandidatePiq(): Promise<Partial<CandidatePiq>> {
+  const data = await apiFetch('/api/candidate/piq');
+  return data.piq || {};
+}
+
+export async function saveCandidatePiq(piq: CandidatePiq): Promise<CandidatePiq> {
+  const data = await apiFetch('/api/candidate/piq', {
+    method: 'PUT',
+    body: JSON.stringify(piq),
+  });
+  return data.piq;
 }
 
 export async function getInterview(

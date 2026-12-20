@@ -20,6 +20,7 @@ interface ReportScreenProps {
   roleTitle: string;
   candidateName: string;
   isRecruiter: boolean;
+  interviewType?: 'general' | 'technical' | 'ssb';
   scorecard: Scorecard | null;
   transcript: TranscriptTurn[];
   answerNotes?: AnswerNote[];
@@ -46,7 +47,13 @@ function TickBar({ ratio }: { ratio: number }) {
   );
 }
 
-function formatLabel(value: string, isRecruiter: boolean): string {
+function formatLabel(value: string, isRecruiter: boolean, isSsb = false): string {
+  if (isSsb) {
+    if (value === 'strong_hire') return 'Recommended';
+    if (value === 'hire') return 'High Potential';
+    if (value === 'lean_no_hire') return 'Needs OLQ Prep';
+    return 'Early Stage';
+  }
   if (!isRecruiter) {
     if (value === 'strong_hire') return 'Interview Ready';
     if (value === 'hire') return 'Solid Readiness';
@@ -130,6 +137,7 @@ export default function ReportScreen({
   roleTitle,
   candidateName,
   isRecruiter,
+  interviewType = 'general',
   scorecard,
   transcript,
   answerNotes = [],
@@ -142,6 +150,7 @@ export default function ReportScreen({
   const [activeSnapshot, setActiveSnapshot] = useState<ProctorSnapshot | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  const isSsb = interviewType === 'ssb';
   const score10 = scorecard ? scorecard.overall_score_10.toFixed(1) : '—';
   const confidencePct = scorecard ? Math.round(scorecard.recommendation_confidence * 100) : null;
   const concretePct = scorecard ? Math.round(scorecard.concrete_examples_prob * 100) : null;
@@ -156,6 +165,7 @@ export default function ReportScreen({
         roleTitle,
         candidateName,
         isRecruiter,
+        interviewType,
         scorecard,
         transcript,
         answerNotes,
@@ -195,7 +205,9 @@ export default function ReportScreen({
           >
             {downloadingPdf ? 'Generating PDF...' : 'Download PDF'}
           </button>
-          <span className="pill">{isRecruiter ? 'Recruiter Dossier' : 'Practice Report'}</span>
+          <span className="pill">
+            {isSsb ? 'SSB OLQ Report' : isRecruiter ? 'Recruiter Dossier' : 'Practice Report'}
+          </span>
         </div>
       </header>
 
@@ -213,22 +225,24 @@ export default function ReportScreen({
           {scorecard && (
             <div style={{ marginTop: 14 }}>
               <span className="pill pill-accent">
-                {formatLabel(scorecard.recommendation, isRecruiter)}
+                {formatLabel(scorecard.recommendation, isRecruiter, isSsb)}
                 {confidencePct !== null ? ` · ${confidencePct}%` : ''}
               </span>
             </div>
           )}
 
           <p className="report-caveat">
-            {isRecruiter
-              ? 'AI decision support only. Always combine with human review before making hiring decisions.'
-              : 'Practice readiness estimate based on technical depth, specifics, and clarity.'}
+            {isSsb
+              ? 'Simulated SSB OLQ debrief based on your PIQ consistency, rapid-fire recall, and composure under pressure.'
+              : isRecruiter
+                ? 'AI decision support only. Always combine with human review before making hiring decisions.'
+                : 'Practice readiness estimate based on technical depth, specifics, and clarity.'}
           </p>
 
           {/* Rubric Criteria with 5-Tick Bars */}
           {scorecard && scorecard.rubric_scores.length > 0 && (
             <div className="report-block">
-              <p className="section-label">Rubric Breakdown</p>
+              <p className="section-label">{isSsb ? 'OLQ Breakdown' : 'Rubric Breakdown'}</p>
               {scorecard.rubric_scores.map((item, idx) => {
                 const ratio = item.max_score > 0 ? item.score / item.max_score : 0;
                 return (
@@ -355,7 +369,9 @@ export default function ReportScreen({
 
           {evidence && evidence.consistency_checks.length > 0 && (
             <section className="report-section">
-              <p className="section-label">Resume-vs-Interview Consistency</p>
+              <p className="section-label">
+                {isSsb ? 'PIQ-vs-Interview Consistency' : 'Resume-vs-Interview Consistency'}
+              </p>
               <div className="consistency-list">
                 {evidence.consistency_checks.map((item, idx) => (
                   <div key={idx} className="consistency-row">
@@ -494,7 +510,11 @@ export default function ReportScreen({
           {evidence && evidence.suggested_followups.length > 0 && (
             <section className="report-section">
               <p className="section-label">
-                {isRecruiter ? 'Suggested Round-2 Follow-Ups' : 'Recommended Prep Focus'}
+                {isSsb
+                  ? 'Top Actionable Fixes for Next SSB'
+                  : isRecruiter
+                    ? 'Suggested Round-2 Follow-Ups'
+                    : 'Recommended Prep Focus'}
               </p>
               <ol className="followup-list">
                 {evidence.suggested_followups.map((q, idx) => (
