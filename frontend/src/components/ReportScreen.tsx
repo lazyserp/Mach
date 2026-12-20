@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { API_BASE } from '../lib/api';
+import { downloadInterviewReportPdf } from '../lib/reportPdf';
 import type {
   IntegrityEvent,
   ProctorReport,
@@ -139,12 +140,33 @@ export default function ReportScreen({
   onBack,
 }: ReportScreenProps) {
   const [activeSnapshot, setActiveSnapshot] = useState<ProctorSnapshot | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const score10 = scorecard ? scorecard.overall_score_10.toFixed(1) : '—';
   const confidencePct = scorecard ? Math.round(scorecard.recommendation_confidence * 100) : null;
   const concretePct = scorecard ? Math.round(scorecard.concrete_examples_prob * 100) : null;
   const evidence = scorecard?.evidence ?? null;
   const resolvedProctor = proctorReport ?? scorecard?.proctor_report ?? null;
+
+  async function handleDownloadPdf() {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadInterviewReportPdf({
+        roleTitle,
+        candidateName,
+        isRecruiter,
+        scorecard,
+        transcript,
+        answerNotes,
+        integrityEvents,
+        proctorReport: resolvedProctor,
+        closingNote,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
 
   return (
     <div className="page-shell">
@@ -165,6 +187,14 @@ export default function ReportScreen({
         </div>
 
         <div className="topbar-right">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={downloadingPdf}
+            onClick={() => void handleDownloadPdf()}
+          >
+            {downloadingPdf ? 'Generating PDF...' : 'Download PDF'}
+          </button>
           <span className="pill">{isRecruiter ? 'Recruiter Dossier' : 'Practice Report'}</span>
         </div>
       </header>
