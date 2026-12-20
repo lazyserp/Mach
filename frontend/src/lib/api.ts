@@ -39,7 +39,13 @@ async function apiFetch(path: string, options: RequestInit = {}) {
     let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
-      if (data.detail) message = data.detail;
+      if (typeof data?.detail === 'string' && data.detail.trim()) {
+        message = data.detail;
+      } else if (Array.isArray(data?.detail) && data.detail.length > 0) {
+        message = data.detail
+          .map((item: { msg?: string }) => item?.msg || 'Invalid input')
+          .join('; ');
+      }
     } catch {
       // Ignore if response is not JSON
     }

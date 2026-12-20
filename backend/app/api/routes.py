@@ -12,6 +12,7 @@ from app.schemas.interview import (
     UpdateReviewStatusRequest,
 )
 from app.services.live_bridge import run_websocket_interview
+from app.services.llm import UpstreamModelBusyError
 from app.services.planner import generate_interview_plan
 from app.services.proctor import build_proctor_report
 from app.services.storage import is_r2_configured, load_proctor_snapshot_image
@@ -58,15 +59,21 @@ async def create_interview_endpoint(payload: CreateInterviewRequest,user:dict = 
     language_code = payload.language_code.strip() or settings.default_language_code
     additional_notes = payload.additional_notes.strip()
 
-    plan = await asyncio.to_thread(
-        generate_interview_plan,
-        payload.job_description,
-        payload.resume_text,
-        payload.duration_minutes,
-        payload.interview_type,
-        payload.difficulty,
-        additional_notes,
-    )
+    try:
+        plan = await asyncio.to_thread(
+            generate_interview_plan,
+            payload.job_description,
+            payload.resume_text,
+            payload.duration_minutes,
+            payload.interview_type,
+            payload.difficulty,
+            additional_notes,
+        )
+    except UpstreamModelBusyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Mach AI is briefly busy due to high demand. Please try again in a few seconds.",
+        ) from exc
     interview_id = db.create_interview(
         payload.job_description,
         payload.resume_text,
@@ -285,15 +292,21 @@ async def start_role_application_endpoint(role_token: str, payload: ApplyToRoleR
     if not role:
         raise HTTPException(status_code=404, detail="Role link not found")
 
-    plan = await asyncio.to_thread(
-        generate_interview_plan,
-        role["job_description"],
-        payload.resume_text,
-        role["duration_minutes"],
-        role["interview_type"],
-        role["difficulty"],
-        role["additional_notes"],
-    )
+    try:
+        plan = await asyncio.to_thread(
+            generate_interview_plan,
+            role["job_description"],
+            payload.resume_text,
+            role["duration_minutes"],
+            role["interview_type"],
+            role["difficulty"],
+            role["additional_notes"],
+        )
+    except UpstreamModelBusyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Mach AI is briefly busy due to high demand. Please click Enter Interview Room again in a few seconds.",
+        ) from exc
     interview_id = db.create_interview(
         job_description=role["job_description"],
         resume_text=payload.resume_text,
