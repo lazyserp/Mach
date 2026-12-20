@@ -160,6 +160,7 @@ export interface InterviewDetail {
   id: string;
   mode: InterviewMode;
   status: string;
+  scoring_status?: 'scoring' | 'ready' | 'failed' | 'none';
   candidate_name: string;
   role_title: string;
   created_at: string;

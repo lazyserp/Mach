@@ -14,7 +14,7 @@ from app.schemas.interview import (
     CreateRoleRequest,
     UpdateReviewStatusRequest,
 )
-from app.services.live_bridge import run_websocket_interview
+from app.services.live_bridge import get_scoring_status, run_websocket_interview, wait_for_scoring
 from app.services.llm import UpstreamModelBusyError
 from app.services.planner import generate_interview_plan
 from app.services.proctor import build_proctor_report
@@ -157,7 +157,7 @@ def get_candidate_insights_endpoint(user: dict = Depends(get_current_user)):
 
 
 @router.get("/api/interviews/{interview_id}")
-def get_interview(interview_id: str, request: Request):
+async def get_interview(interview_id: str, request: Request, wait: bool = False):
     record = db.get_interview(interview_id=interview_id)
     if not record:
         raise HTTPException(status_code=404, detail="Interview Not Found")
@@ -170,10 +170,32 @@ def get_interview(interview_id: str, request: Request):
         if record.get("created_by_user_id") and decoded.get("sub") != record["created_by_user_id"]:
             raise HTTPException(status_code=403, detail="Access denied")
 
+    # If the caller wants to wait for in-flight background scoring, await the asyncio.Event
+    # in a single request instead of polling repeatedly from the browser.
+    if (
+        wait
+        and record["mode"] == "practice"
+        and not record.get("scorecard")
+        and get_scoring_status(interview_id) == "scoring"
+    ):
+        await wait_for_scoring(interview_id, timeout=25.0)
+        refreshed = db.get_interview(interview_id=interview_id)
+        if refreshed:
+            record = refreshed
+
+    live_scoring_status = get_scoring_status(interview_id)
+    if record.get("scorecard"):
+        scoring_status = "ready"
+    elif live_scoring_status in ("scoring", "failed"):
+        scoring_status = live_scoring_status
+    else:
+        scoring_status = "none"
+
     response = {
         "id": interview_id,
         "mode": record["mode"],
         "status": record["status"],
+        "scoring_status": scoring_status,
         "candidate_name": record["candidate_name"],
         "role_title": record["role_title"],
         "created_at": record["created_at"],

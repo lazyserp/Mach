@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import time
 from typing import Any
@@ -154,28 +155,39 @@ def score_interview(
         "criteria": mode_cfg.decision_criteria,
     }
 
-    # Stage 1: Calibrated probabilistic scoring (gemini-decision-2) with retry on transient 503/429
-    result = None
-    last_exc: Exception | None = None
-    for attempt in range(3):
-        if attempt > 0:
-            time.sleep(1.5 * attempt)
-        try:
-            result = client.decisions.create(
-                model=settings.gemini_decision_model,
-                input=eval_input,
-                questions=questions,
-            )
-            break
-        except Exception as exc:
-            last_exc = exc
-            if not _is_transient_error(exc) or attempt == 2:
-                raise
-            logger.warning("decisions.create transient error (attempt %d/3): %s", attempt + 1, exc)
-
-    if result is None:
+    # Run Stage 1 (calibrated probabilistic scoring) and Stage 2 (evidence & consistency dossier)
+    # in parallel to cut wall-clock scoring latency nearly in half.
+    def _run_decisions():
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            if attempt > 0:
+                time.sleep(1.5 * attempt)
+            try:
+                return client.decisions.create(
+                    model=settings.gemini_decision_model,
+                    input=eval_input,
+                    questions=questions,
+                )
+            except Exception as exc:
+                last_exc = exc
+                if not _is_transient_error(exc) or attempt == 2:
+                    raise
+                logger.warning("decisions.create transient error (attempt %d/3): %s", attempt + 1, exc)
         assert last_exc is not None
         raise last_exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        decisions_future = pool.submit(_run_decisions)
+        evidence_future = pool.submit(
+            _generate_evidence_report,
+            plan=plan,
+            transcript_text=transcript_text,
+            resume_text=resume_text,
+            difficulty=difficulty,
+            additional_notes=cleaned_notes,
+        )
+        result = decisions_future.result()
+        evidence = evidence_future.result()
 
     max_level = len(rubric_levels) - 1
     rubric_scores: list[dict[str, Any]] = []
@@ -199,15 +211,6 @@ def score_interview(
 
     decision_ans = result.answers["hiring_decision"]
     examples_ans = result.answers["concrete_examples"]
-
-    # Stage 2: Verbatim-quote evidence & resume consistency pass (gemini-4-helium)
-    evidence = _generate_evidence_report(
-        plan=plan,
-        transcript_text=transcript_text,
-        resume_text=resume_text,
-        difficulty=difficulty,
-        additional_notes=cleaned_notes,
-    )
 
     # Stage 3: 4-pillar Mach Proctor integrity report
     proctor_report = build_proctor_report(
