@@ -75,6 +75,23 @@ export async function logout(): Promise<void> {
   await apiFetch('/api/auth/logout', { method: 'POST' });
 }
 
+export async function forgotPassword(email: string): Promise<{ message: string }> {
+  return apiFetch('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<{ status: string }> {
+  return apiFetch('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export async function getMe(): Promise<User | null> {
   const res = await fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' });
   if (res.status === 401) return null;
@@ -99,8 +116,12 @@ export async function getCandidateInsights(): Promise<CandidateInsights> {
   return apiFetch('/api/candidate/insights');
 }
 
-export async function getInterview(interviewId: string): Promise<InterviewDetail> {
-  return apiFetch(`/api/interviews/${interviewId}`);
+export async function getInterview(
+  interviewId: string,
+  options?: { wait?: boolean },
+): Promise<InterviewDetail> {
+  const qs = options?.wait ? '?wait=true' : '';
+  return apiFetch(`/api/interviews/${interviewId}${qs}`);
 }
 
 export async function getRecruiterInterview(interviewId: string): Promise<InterviewDetail> {

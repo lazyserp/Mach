@@ -6,6 +6,7 @@ import CandidateDashboard from './components/CandidateDashboard';
 import Dashboard from './components/Dashboard';
 import InterviewRoom, { type InterviewResult } from './components/InterviewRoom';
 import ReportScreen from './components/ReportScreen';
+import ResetPasswordScreen from './components/ResetPasswordScreen';
 import { getInterview, getMe, getRecruiterInterview, logout } from './lib/api';
 import type { CreateInterviewResponse, InterviewDetail, User } from './types/interview';
 
@@ -221,20 +222,21 @@ function PracticeInterviewRoute({ user }: { user: User }) {
 
   async function handleViewResults() {
     setLoadingResults(true);
+    let preloadedDetail: InterviewDetail | null = null;
     try {
-      // Wait briefly if background scoring is still finishing
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        const detail = await getInterview(interviewId!);
-        if (detail.scorecard || !(detail.transcript && detail.transcript.length)) {
-          break;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      // Single long-wait request (server awaits background scoring via asyncio.Event — zero polling spam)
+      let detail = await getInterview(interviewId!, { wait: true });
+      if (!detail.scorecard && detail.scoring_status === 'scoring') {
+        detail = await getInterview(interviewId!, { wait: true });
       }
+      preloadedDetail = detail;
     } catch {
       // Proceed to report page anyway
     } finally {
       setLoadingResults(false);
-      navigate(`/reports/${interviewId}`);
+      navigate(`/reports/${interviewId}`, {
+        state: preloadedDetail ? { preloadedDetail } : undefined,
+      });
     }
   }
 
@@ -293,20 +295,27 @@ function PracticeInterviewRoute({ user }: { user: User }) {
 // Report route (works on direct link & refresh): /reports/:interviewId
 function ReportRoute({ user }: { user: User }) {
   const { interviewId } = useParams<{ interviewId: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
-  const [detail, setDetail] = useState<InterviewDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const preloaded =
+    (location.state as { preloadedDetail?: InterviewDetail } | null)?.preloadedDetail ?? null;
+  const hasMatchingPreload = Boolean(preloaded && preloaded.id === interviewId);
+
+  const [detail, setDetail] = useState<InterviewDetail | null>(
+    hasMatchingPreload ? preloaded : null,
+  );
+  const [loading, setLoading] = useState(!hasMatchingPreload);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!interviewId) return;
+    if (!interviewId || hasMatchingPreload) return;
     let active = true;
     async function loadReport() {
       try {
         const data =
           user.role === 'recruiter'
             ? await getRecruiterInterview(interviewId!)
-            : await getInterview(interviewId!);
+            : await getInterview(interviewId!, { wait: true });
         if (active) setDetail(data);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Could not load report');
@@ -318,7 +327,7 @@ function ReportRoute({ user }: { user: User }) {
     return () => {
       active = false;
     };
-  }, [interviewId, user.role]);
+  }, [interviewId, user.role, hasMatchingPreload]);
 
   const fallbackHome = user.role === 'recruiter' ? '/recruiter/roles' : '/candidate/reports';
 
@@ -362,7 +371,9 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const isPublicPath =
-    location.pathname.startsWith('/interview/') || location.pathname.startsWith('/apply/');
+    location.pathname.startsWith('/interview/') ||
+    location.pathname.startsWith('/apply/') ||
+    location.pathname.startsWith('/reset-password');
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(!isPublicPath);
@@ -418,9 +429,10 @@ export default function App() {
 
   return (
     <Routes>
-      {/* Public shareable candidate links (work without auth) */}
+      {/* Public shareable candidate links & password reset (work without auth) */}
       <Route path="/apply/:roleToken" element={<ApplyRoute />} />
       <Route path="/interview/:interviewId" element={<InviteRoute />} />
+      <Route path="/reset-password" element={<ResetPasswordScreen />} />
 
       {/* Auth route */}
       <Route
