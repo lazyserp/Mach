@@ -32,6 +32,48 @@ SILENCE_END_SEC = 30.0
 PCM_SPEECH_RMS_THRESHOLD = 250.0
 PCM_OUTPUT_BYTES_PER_SEC = 48_000.0  # 24kHz * 16-bit mono
 
+PROCTOR_EVENT_COOLDOWN_SEC = 25.0
+PROCTOR_GLOBAL_COOLDOWN_SEC = 12.0
+# (min_occurrences_before_speaking, concise human description for Mach)
+PROCTOR_VOICE_RULES: dict[str, tuple[int, str]] = {
+    "multiple_faces": (
+        1,
+        "Another person appeared in the candidate's camera frame. Ask them to ensure they are alone in the room.",
+    ),
+    "tab_hidden": (
+        1,
+        "The candidate switched away from the interview tab. Remind them to stay on the interview tab.",
+    ),
+    "fullscreen_exit": (
+        1,
+        "The candidate exited fullscreen mode. Ask them to return to fullscreen mode.",
+    ),
+    "camera_covered": (
+        1,
+        "The candidate's camera appears covered or dark. Ask them to uncover or adjust their camera so they are clearly visible.",
+    ),
+    "face_absent": (
+        1,
+        "The candidate's face left the camera frame. Ask them to stay centered in view of the camera.",
+    ),
+    "clipboard_activity": (
+        1,
+        "Copy or paste activity was detected. Remind them that copying and pasting isn't permitted during the interview.",
+    ),
+    "devtools_or_resize": (
+        1,
+        "Developer tools or an unexpected window resize was detected. Remind them to keep the interview window clean and maximized.",
+    ),
+    "gaze_away": (
+        2,
+        "The candidate has repeatedly looked away from the screen for extended periods. Gently ask them to keep their focus on the screen.",
+    ),
+    "window_blur": (
+        2,
+        "The candidate has repeatedly clicked away from the interview window. Remind them to stay focused on the interview window.",
+    ),
+}
+
 
 def _pcm16_rms(pcm_bytes: bytes) -> float:
     """Fast RMS amplitude on 16-bit little-endian mono PCM (subsampled by 4x for low CPU)."""
@@ -303,6 +345,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         difficulty=difficulty,
         additional_notes=additional_notes,
         language_code=language_code,
+        mode=str(record.get("mode") or "practice"),
     )
 
     db.save_interview_results(
@@ -333,6 +376,72 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         silence_state["continuous_silence_since"] = None
         silence_state["nudge_sent"] = False
         silence_state["voiced_frames"] = 0
+
+    proctor_event_counts: dict[str, int] = {}
+    proctor_spoken_counts: dict[str, int] = {}
+    proctor_last_spoken_by_event: dict[str, float] = {}
+    proctor_last_spoken_global: float = 0.0
+
+    async def maybe_speak_proctor_alert(event_type: str) -> None:
+        """For recruiter interviews only, verbally call out live proctoring violations with cooldowns."""
+        nonlocal proctor_last_spoken_global
+        if interview.mode != "recruiter" or interview.is_finished or stop_event.is_set():
+            return
+        safe_type = str(event_type or "").strip().lower()
+        rule = PROCTOR_VOICE_RULES.get(safe_type)
+        if not rule:
+            return
+
+        min_count, guidance = rule
+        count = proctor_event_counts.get(safe_type, 0) + 1
+        proctor_event_counts[safe_type] = count
+        if count < min_count:
+            return
+
+        now = time.monotonic()
+        if (now - proctor_last_spoken_global) < PROCTOR_GLOBAL_COOLDOWN_SEC:
+            return
+        last_for_event = proctor_last_spoken_by_event.get(safe_type, 0.0)
+        if (now - last_for_event) < PROCTOR_EVENT_COOLDOWN_SEC:
+            return
+
+        session = active_model_session
+        if session is None:
+            return
+
+        spoken_times = proctor_spoken_counts.get(safe_type, 0) + 1
+        proctor_spoken_counts[safe_type] = spoken_times
+        proctor_last_spoken_by_event[safe_type] = now
+        proctor_last_spoken_global = now
+
+        tone = (
+            "Give a calm, polite 1-sentence reminder, then smoothly continue the current question."
+            if spoken_times == 1
+            else (
+                f"This is repeat warning #{spoken_times} for this issue. Give a firmer, direct "
+                "1-sentence warning noting that integrity events are flagged for the hiring team, "
+                "then continue the current question."
+            )
+        )
+        # Speak immediately if Mach is idle; otherwise queue into next turn so Mach doesn't cut itself off
+        should_interrupt = not bool(silence_state["mach_speaking"])
+        try:
+            await session.send_client_content(
+                turns=types.Content(
+                    role="user",
+                    parts=[
+                        types.Part(
+                            text=f"[System proctor alert ({safe_type}): {guidance} {tone}]"
+                        )
+                    ],
+                ),
+                turn_complete=should_interrupt,
+            )
+            if should_interrupt:
+                silence_state["mach_speaking"] = True
+                silence_state["waiting_since"] = None
+        except Exception as exc:
+            logger.warning("Failed to send live proctor voice alert (%s): %s", safe_type, exc)
 
     async def handle_tool_calls(model_session, tool_call) -> None:
         responses: list[types.FunctionResponse] = []
@@ -415,8 +524,9 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         stop_event.set()
                         return
                     if event.get("type") == "integrity_event":
+                        ev_name = event.get("event", "unknown")
                         interview.record_integrity_event(
-                            event.get("event", "unknown"),
+                            ev_name,
                             event.get("detail", ""),
                             severity=str(event.get("severity") or "medium"),
                             category=str(event.get("category") or "environment"),
@@ -426,6 +536,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                                 else None
                             ),
                         )
+                        await maybe_speak_proctor_alert(ev_name)
                     elif event.get("type") == "proctor_snapshot":
                         await asyncio.to_thread(
                             interview.record_proctor_snapshot,
