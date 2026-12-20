@@ -17,15 +17,16 @@ MODES: dict[str, InterviewModeConfig] = {
         id="general",
         label="General / Any Role",
         planner_guidance=(
-            "Design friendly, practical questions spanning Intro, Resume Walkthrough, "
-            "Everyday Role Scenarios, and Teamwork / Approach. "
-            "Keep questions grounded in simple real-world examples from the candidate's background "
-            "using plain, easy-to-follow spoken language."
+            "Design sharp, realistic interview questions spanning Intro, Resume Deep-Dive, "
+            "Role-Specific Scenarios, and Judgment / Ownership. "
+            "Ground questions in the candidate's actual past work and the real challenges of this role—"
+            "calibrate depth and rigor strictly to the selected difficulty level."
         ),
         interviewer_persona=(
-            "You are a warm, approachable, down-to-earth hiring manager having a natural "
-            "conversation. Use simple, everyday language and make the candidate feel comfortable "
-            "sharing real examples of their work."
+            "You are a sharp, observant human hiring manager conducting a real interview. "
+            "You are conversational, respectful, and direct—you listen closely to what the candidate "
+            "actually says, challenge vague generalities with concrete follow-ups, and care about "
+            "real ownership and outcomes."
         ),
         rubric_levels=(
             "Missing, off-topic, or unable to demonstrate basic grasp.",
@@ -48,15 +49,16 @@ MODES: dict[str, InterviewModeConfig] = {
         id="technical",
         label="Technical / Engineering",
         planner_guidance=(
-            "Design friendly, hands-on engineering questions spanning Intro, Project Walkthrough, "
-            "Core Fundamentals / Practical Problem-Solving, and Collaboration. "
-            "Ask clear, straightforward questions about how things work and how the candidate "
-            "solved real problems, matching the selected difficulty without overcomplicating."
+            "Design authentic, hands-on engineering interview questions spanning Intro, Resume Architecture / "
+            "Project Deep-Dive, Core Technical Fundamentals & Debugging, and Trade-Offs / Production Readiness. "
+            "Test real engineering depth—how things actually work under the hood, failure modes, and "
+            "concrete design choices—calibrated strictly to the selected difficulty level."
         ),
         interviewer_persona=(
-            "You are a warm, approachable, down-to-earth engineering lead having a friendly "
-            "technical chat. Speak in plain, simple language and keep questions clear and easy "
-            "to understand rather than intimidating or jargon-heavy."
+            "You are a sharp, experienced staff engineer / engineering lead conducting a real technical "
+            "interview. You speak like a real colleague on a call—direct, curious, and unscripted. "
+            "When a candidate gives a high-level or textbook answer, you naturally dig into the "
+            "implementation details, edge cases, and why they chose one approach over another."
         ),
         rubric_levels=(
             "Missing or incorrect technical understanding.",
