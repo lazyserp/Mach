@@ -13,11 +13,9 @@ def send_password_reset_email(to_email: str, reset_url: str, full_name: str = ""
     greeting = f"Hi {full_name.strip().split()[0]}," if full_name.strip() else "Hi,"
 
     if not api_key:
-        logger.warning(
-            "RESEND_API_KEY not configured — password reset link for %s: %s",
-            to_email,
-            reset_url,
-        )
+        msg = f"[mach.email] RESEND_API_KEY not configured — reset link for {to_email}: {reset_url}"
+        logger.warning(msg)
+        print(msg, flush=True)
         return False
 
     html_body = f"""
@@ -61,9 +59,14 @@ def send_password_reset_email(to_email: str, reset_url: str, full_name: str = ""
             timeout=10.0,
         )
         if resp.status_code >= 400:
-            logger.warning("Resend email error (%s): %s", resp.status_code, resp.text[:300])
+            msg = f"[mach.email] Resend HTTP {resp.status_code} for {to_email}: {resp.text[:300]}"
+            logger.warning(msg)
+            print(msg, flush=True)
             return False
+        print(f"[mach.email] Sent password reset email to {to_email} (HTTP {resp.status_code})", flush=True)
         return True
     except Exception as exc:
-        logger.warning("Failed to send password reset email to %s: %s", to_email, exc)
+        msg = f"[mach.email] Exception sending password reset email to {to_email}: {exc}"
+        logger.warning(msg)
+        print(msg, flush=True)
         return False

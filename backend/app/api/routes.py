@@ -67,6 +67,8 @@ def health():
         "database": "d1" if db._is_d1_configured() else "sqlite",
         "storage": "r2" if is_r2_configured() else "local",
         "email": "resend" if bool(settings.resend_api_key.strip()) else "disabled",
+        "email_from": settings.email_from,
+        "app_base_url": settings.app_base_url,
         "live_model": settings.gemini_live_model,
         "decision_model": settings.gemini_decision_model,
     }
