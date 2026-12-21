@@ -239,10 +239,10 @@ export default function LandingPage({ user }: LandingPageProps) {
         <section className="lp-hero">
           <div className="lp-container">
             <div className="lp-hero-copy">
-              <h1 className="lp-h1">The first round, handled</h1>
+              <h1 className="lp-h1">Hiring interviews, handled</h1>
 
               <p className="lp-body lp-hero-sub">
-                One link per role. Live voice interviews with smart follow-ups and a scored report
+                One link per role. Live adaptive interviews with smart follow-ups and a scored report
               </p>
 
               <div className="lp-hero-cta">
@@ -335,7 +335,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
             <div className="lp-proof-quote">
               <p className="lp-proof-quote-text">
-                &ldquo;We cut first-round screening time by 70% in two weeks.&rdquo;
+                &ldquo;We cut screening time by 70% in two weeks.&rdquo;
               </p>
               <span className="lp-caption lp-proof-quote-meta">
                 Design partner · Head of Engineering (placeholder)
@@ -852,7 +852,7 @@ export default function LandingPage({ user }: LandingPageProps) {
                 Mach<span className="lp-brand-dot">.</span>
               </Link>
               <p className="lp-body-sm" style={{ color: 'var(--lp-text-soft)' }}>
-                Live AI voice interviews for structured, evidence-backed first-round screening.
+                Live adaptive interviews for structured, evidence-backed hiring.
               </p>
             </div>
 
@@ -927,9 +927,9 @@ export default function LandingPage({ user }: LandingPageProps) {
             </div>
 
             <p className="lp-body-sm" style={{ color: 'var(--lp-text-soft)' }}>
-              If a company sent you a Mach link, you&rsquo;ll have a live voice conversation about
-              your actual experience. It usually takes 10 or 30 minutes, with no trick questions or
-              typing tests.
+              If a company sent you a Mach link, you&rsquo;ll have a live adaptive conversation
+              about your actual experience. It usually takes 10 or 30 minutes, with no trick
+              questions or typing tests.
             </p>
 
             <ul className="lp-bullets lp-body-sm">
