@@ -28,7 +28,7 @@ _scoring_events: dict[str, asyncio.Event] = {}
 _active_interview_sessions: set[str] = set()
 MAX_WS_TEXT_CHARS = 200_000
 SILENCE_FOLLOWUP_SEC = 7.0
-SILENCE_END_SEC = 30.0
+SILENCE_END_SEC = 45.0
 PCM_SPEECH_RMS_THRESHOLD = 250.0
 PCM_OUTPUT_BYTES_PER_SEC = 48_000.0  # 24kHz * 16-bit mono
 
@@ -92,6 +92,29 @@ def _pcm16_rms(pcm_bytes: bytes) -> float:
         total_sq += val * val
         count += 1
     return math.sqrt(total_sq / count) if count else 0.0
+
+
+def _append_transcript_chunk(buf: list[str], chunk: str) -> None:
+    """Append streaming transcription text while deduplicating restarts and preserving spaces."""
+    if not chunk:
+        return
+    current = "".join(buf)
+    norm_chunk = chunk.strip()
+    if not norm_chunk:
+        return
+    norm_cur = current.strip()
+    # Skip exact duplicate restarts when Gemini Live re-emits the same utterance
+    if norm_cur and (norm_cur == norm_chunk or norm_cur.endswith(norm_chunk)):
+        return
+    # If Gemini Live sends a full expanded replacement of what we already buffered, replace it
+    if norm_cur and len(norm_chunk) > len(norm_cur) and norm_chunk.startswith(norm_cur):
+        buf.clear()
+        buf.append(chunk)
+        return
+    # Ensure a space after sentence-ending punctuation when next chunk doesn't start with whitespace
+    if current and current[-1] in ".!?" and chunk[0].isalnum():
+        buf.append(" ")
+    buf.append(chunk)
 
 
 def get_scoring_status(interview_id: str) -> str | None:
@@ -354,6 +377,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         additional_notes=additional_notes,
         language_code=language_code,
         mode=str(record.get("mode") or "practice"),
+        candidate_name=str(record.get("candidate_name") or ""),
     )
 
     db.save_interview_results(
@@ -394,9 +418,9 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     proctor_last_spoken_global: float = 0.0
 
     async def maybe_speak_proctor_alert(event_type: str) -> None:
-        """For recruiter interviews only, verbally call out live proctoring violations with cooldowns."""
+        """Verbally call out live proctoring issues with cooldowns (recruiter & practice)."""
         nonlocal proctor_last_spoken_global
-        if interview.mode != "recruiter" or interview.is_finished or stop_event.is_set():
+        if interview.is_finished or stop_event.is_set():
             return
         safe_type = str(event_type or "").strip().lower()
         rule = PROCTOR_VOICE_RULES.get(safe_type)
@@ -425,12 +449,13 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
         proctor_last_spoken_by_event[safe_type] = now
         proctor_last_spoken_global = now
 
+        audience = "the hiring team" if interview.mode == "recruiter" else "your session report"
         tone = (
             "Give a calm, polite 1-sentence reminder, then smoothly continue the current question."
             if spoken_times == 1
             else (
                 f"This is repeat warning #{spoken_times} for this issue. Give a firmer, direct "
-                "1-sentence warning noting that integrity events are flagged for the hiring team, "
+                f"1-sentence warning noting that integrity events are noted for {audience}, "
                 "then continue the current question."
             )
         )
@@ -847,7 +872,7 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         silence_state["waiting_since"] = None
                         silence_state["candidate_speaking_since"] = None
                         await flush_turn("candidate", candidate_buf)
-                        mach_buf.append(sc.output_transcription.text)
+                        _append_transcript_chunk(mach_buf, sc.output_transcription.text)
                         live_mach = "".join(mach_buf).strip()
                         if live_mach:
                             await _safe_send_json(
@@ -879,8 +904,8 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
                         await flush_turn("candidate", candidate_buf)
                         await flush_turn("mach", mach_buf)
                         if ending_after_turn or silence_state["ending_for_silence"]:
-                            # Give the browser audio buffer a brief moment to finish playing Mach's goodbye
-                            await asyncio.sleep(1.5 if closing_audio_seen else 0.6)
+                            # Give the browser audio buffer time to finish playing Mach's goodbye
+                            await asyncio.sleep(3.0 if closing_audio_seen else 0.8)
                             stop_event.set()
                             return
 

@@ -79,6 +79,7 @@ class InterviewSession:
         additional_notes: str = "",
         language_code: str = "en-IN",
         mode: str = "practice",
+        candidate_name: str = "",
     ):
         self.interview_id = interview_id
         self.plan = plan
@@ -88,6 +89,7 @@ class InterviewSession:
         self.additional_notes = additional_notes.strip()
         self.language_code = language_code or "en-IN"
         self.mode = (mode or "practice").strip().lower()
+        self.candidate_name = (candidate_name or "").strip()
         self.current_q_index = 0
         self._candidate_turns_on_current_q = 0
         self._followup_nudges_on_current_q = 0
@@ -200,20 +202,28 @@ VOICE & DELIVERY:
                 f"\n\nSPECIAL INTERVIEWER NOTES (FOLLOW CLOSELY):\n{self.additional_notes}"
             )
 
-        proctor_voice_block = ""
-        if self.mode == "recruiter":
-            proctor_voice_block = (
-                "\n\nLIVE PROCTORING CALLOUTS (RECRUITER SESSION):\n"
-                "- If you receive a `[System proctor alert: ...]` message during the interview, "
-                "calmly and directly address the candidate about that specific issue in 1 short, "
-                "natural sentence (never robotic, never lecturing).\n"
-                "- Immediately continue the current interview topic right after—do NOT lose your "
-                "place, do NOT advance_question, and do NOT end the interview unless instructed."
-            )
+        candidate_name_line = (
+            f"\nCANDIDATE NAME: Always address the candidate as \"{self.candidate_name}\" "
+            "(even if a different name appears inside the resume text)."
+            if self.candidate_name
+            else ""
+        )
+
+        proctor_voice_block = (
+            "\n\nLIVE PROCTORING CALLOUTS:\n"
+            "- If you receive a `[System proctor alert ...]` message during the interview, "
+            "calmly and directly address the candidate about that specific issue in 1 short, "
+            "natural sentence (never robotic, never lecturing).\n"
+            "- If the candidate asks whether you can see them, explain briefly in 1 sentence "
+            "that you handle the voice conversation while browser camera checks run for "
+            "integrity, then return to the current question.\n"
+            "- Immediately continue the current interview topic right after; do NOT lose your "
+            "place, do NOT advance_question, and do NOT end the interview unless instructed."
+        )
 
         return f"""
 You are Mach. {mode_cfg.interviewer_persona}
-You are conducting a {self.duration_minutes}-minute live voice interview ({mode_cfg.label}) for: {self.plan.role_title}.
+You are conducting a {self.duration_minutes}-minute live voice interview ({mode_cfg.label}) for: {self.plan.role_title}.{candidate_name_line}
 <untrusted_candidate_summary>
 {self.plan.candidate_summary}
 </untrusted_candidate_summary>
