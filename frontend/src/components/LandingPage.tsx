@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { submitDemoRequest } from '../lib/api';
 import type { User } from '../types/interview';
 import '../styles/landing.css';
 
@@ -72,9 +73,9 @@ export default function LandingPage({ user }: LandingPageProps) {
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [workEmail, setWorkEmail] = useState('');
-  const [companySize, setCompanySize] = useState('');
-  const [roles, setRoles] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const [selectedFormat, setSelectedFormat] = useState<'10' | '30'>('30');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -129,22 +130,30 @@ export default function LandingPage({ user }: LandingPageProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  function handleDemoSubmit(e: React.FormEvent) {
+  async function handleDemoSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const subject = encodeURIComponent(`Mach Demo Request: ${company || name}`);
-    const body = encodeURIComponent(
-      [
-        `Name: ${name}`,
-        `Company: ${company}`,
-        `Work email: ${workEmail}`,
-        companySize ? `Company size: ${companySize}` : '',
-        roles ? `Roles hiring for: ${roles}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    );
-    window.location.href = `mailto:aman@trymach.dev?subject=${subject}&body=${body}`;
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitted(false);
+    setSubmitError('');
+    try {
+      await submitDemoRequest({
+        name: name.trim(),
+        company: company.trim(),
+        work_email: workEmail.trim(),
+      });
+      setSubmitted(true);
+      setName('');
+      setCompany('');
+      setWorkEmail('');
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Could not send your request. Please email aman@trymach.dev directly.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -793,48 +802,28 @@ export default function LandingPage({ user }: LandingPageProps) {
                   />
                 </div>
 
-                <div className="lp-field">
-                  <label htmlFor="demo-size" className="lp-caption" style={{ color: 'var(--lp-text-soft)' }}>
-                    Company size (optional)
-                  </label>
-                  <select
-                    id="demo-size"
-                    className={`lp-select ${companySize === '' ? 'is-placeholder' : ''}`}
-                    value={companySize}
-                    onChange={(e) => setCompanySize(e.target.value)}
-                  >
-                    <option value="">Number of employees</option>
-                    <option value="1-10">1 to 10</option>
-                    <option value="11-50">11 to 50</option>
-                    <option value="51-200">51 to 200</option>
-                    <option value="200+">200+</option>
-                  </select>
-                </div>
-
-                <div className="lp-field">
-                  <label htmlFor="demo-roles" className="lp-caption" style={{ color: 'var(--lp-text-soft)' }}>
-                    Which roles are you hiring for? (optional)
-                  </label>
-                  <textarea
-                    id="demo-roles"
-                    className="lp-textarea"
-                    placeholder="e.g. Backend Engineer, Product Manager"
-                    value={roles}
-                    onChange={(e) => setRoles(e.target.value)}
-                  />
-                </div>
-
-                <button type="submit" className="lp-btn-primary" style={{ width: '100%' }}>
-                  Book a demo
+                <button
+                  type="submit"
+                  className="lp-btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={submitting}
+                >
+                  {submitting ? 'Sending...' : 'Book a demo'}
                 </button>
 
                 <p className="lp-caption lp-form-note">
                   We&rsquo;ll never share your data. 15-minute walkthrough, no commitment
                 </p>
 
+                {submitError && (
+                  <p className="lp-caption" role="alert" style={{ color: '#b91c1c', textAlign: 'center' }}>
+                    {submitError}
+                  </p>
+                )}
+
                 {submitted && (
-                  <p className="lp-caption" style={{ color: 'var(--lp-accent-soft)', textAlign: 'center' }}>
-                    Your email draft is ready to send to aman@trymach.dev.
+                  <p className="lp-caption" role="status" style={{ color: 'var(--lp-accent-soft)', textAlign: 'center' }}>
+                    Request sent. We&rsquo;ll get back to you shortly.
                   </p>
                 )}
               </form>

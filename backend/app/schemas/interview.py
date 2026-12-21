@@ -123,3 +123,24 @@ class ApplyToRoleRequest(BaseModel):
 
 class UpdateReviewStatusRequest(BaseModel):
     review_status: Literal["needs_review", "reviewed", "shortlisted", "rejected"]
+
+
+class DemoRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    company: str = Field(min_length=1, max_length=160)
+    work_email: str = Field(min_length=3, max_length=160)
+
+    @field_validator("name", "company", "work_email")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not cleaned:
+            raise ValueError("This field is required.")
+        return cleaned
+
+    @field_validator("work_email")
+    @classmethod
+    def validate_email_shape(cls, value: str) -> str:
+        if "@" not in value or "." not in value.split("@", 1)[-1]:
+            raise ValueError("Please enter a valid email address.")
+        return value

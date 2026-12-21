@@ -13,8 +13,10 @@ from app.schemas.interview import (
     CandidatePiqPayload,
     CreateInterviewRequest,
     CreateRoleRequest,
+    DemoRequest,
     UpdateReviewStatusRequest,
 )
+from app.services.email import send_demo_request_email
 from app.services.live_bridge import get_scoring_status, run_websocket_interview, wait_for_scoring
 from app.services.llm import UpstreamModelBusyError
 from app.services.planner import generate_interview_plan
@@ -433,6 +435,24 @@ async def start_role_application_endpoint(
         "duration_minutes": role["duration_minutes"],
         "total_questions": len(plan.questions),
     }
+
+
+@router.post("/api/demo")
+async def submit_demo_request(payload: DemoRequest, request: Request):
+    _enforce_rate_limit(f"demo:{_client_ip(request)}", limit=5, window_sec=300)
+    has_resend = bool((settings.resend_api_key or "").strip())
+    sent = await asyncio.to_thread(
+        send_demo_request_email,
+        payload.name,
+        payload.company,
+        payload.work_email,
+    )
+    if has_resend and not sent:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not send your request right now. Please email aman@trymach.dev directly.",
+        )
+    return {"status": "ok", "email_sent": sent}
 
 
 @router.websocket("/ws/interview/{interview_id}")

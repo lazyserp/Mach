@@ -75,6 +75,9 @@ class Settings:
     email_from: str = field(
         default_factory=lambda: os.getenv("EMAIL_FROM", "Mach <noreply@trymach.dev>")
     )
+    demo_notify_email: str = field(
+        default_factory=lambda: os.getenv("DEMO_NOTIFY_EMAIL", "aman@trymach.dev")
+    )
     app_base_url: str = field(
         default_factory=lambda: os.getenv("APP_BASE_URL", "http://localhost:5173").rstrip("/")
     )

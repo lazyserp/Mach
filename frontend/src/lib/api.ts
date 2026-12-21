@@ -245,3 +245,14 @@ export async function startRoleApplication(
     body: JSON.stringify(payload),
   });
 }
+
+export async function submitDemoRequest(payload: {
+  name: string;
+  company: string;
+  work_email: string;
+}): Promise<{ status: string; email_sent: boolean }> {
+  return apiFetch('/api/demo', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
