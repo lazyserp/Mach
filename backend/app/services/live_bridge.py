@@ -925,8 +925,16 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
     try:
         max_resumes = 6
         resume_count = 0
+        live_models: list[str] = [settings.gemini_live_model]
+        if (
+            settings.gemini_live_fallback_model
+            and settings.gemini_live_fallback_model not in live_models
+        ):
+            live_models.append(settings.gemini_live_fallback_model)
+        live_model_idx = 0
 
         while not stop_event.is_set():
+            active_live_model = live_models[live_model_idx]
             config = build_live_config(
                 interview,
                 resumption_handle=resumption_handle,
@@ -935,49 +943,67 @@ async def run_websocket_interview(websocket: WebSocket, interview_id: str) -> No
             )
             reconnect_event = asyncio.Event()
 
-            async with client.aio.live.connect(
-                model=settings.gemini_live_model,
-                config=config,
-            ) as model_session:
-                active_model_session = model_session
+            try:
+                async with client.aio.live.connect(
+                    model=active_live_model,
+                    config=config,
+                ) as model_session:
+                    active_model_session = model_session
 
-                if not session_ready_sent:
-                    session_ready_sent = True
-                    await _safe_send_json(
-                        websocket,
-                        {
-                            "type": "session_ready",
-                            "interview_id": interview_id,
-                            "role_title": plan.role_title,
-                            "duration_minutes": duration_minutes,
-                            "progress": interview.get_progress(),
-                        },
-                    )
-                    await model_session.send_client_content(
-                        turns=types.Content(
-                            role="user",
-                            parts=[types.Part(text="Hi Mach, I am ready to begin the interview.")],
-                        ),
-                        turn_complete=True,
-                    )
+                    if not session_ready_sent:
+                        session_ready_sent = True
+                        await _safe_send_json(
+                            websocket,
+                            {
+                                "type": "session_ready",
+                                "interview_id": interview_id,
+                                "role_title": plan.role_title,
+                                "duration_minutes": duration_minutes,
+                                "progress": interview.get_progress(),
+                            },
+                        )
+                        await model_session.send_client_content(
+                            turns=types.Content(
+                                role="user",
+                                parts=[
+                                    types.Part(
+                                        text="Hi Mach, I am ready to begin the interview."
+                                    )
+                                ],
+                            ),
+                            turn_complete=True,
+                        )
 
-                model_task = asyncio.create_task(run_model_loop(model_session, reconnect_event))
-                stop_waiter = asyncio.create_task(stop_event.wait())
-                reconnect_waiter = asyncio.create_task(reconnect_event.wait())
+                    model_task = asyncio.create_task(run_model_loop(model_session, reconnect_event))
+                    stop_waiter = asyncio.create_task(stop_event.wait())
+                    reconnect_waiter = asyncio.create_task(reconnect_event.wait())
 
-                try:
-                    await asyncio.wait(
-                        [stop_waiter, reconnect_waiter],
-                        return_when=asyncio.FIRST_COMPLETED,
+                    try:
+                        await asyncio.wait(
+                            [stop_waiter, reconnect_waiter],
+                            return_when=asyncio.FIRST_COMPLETED,
+                        )
+                    finally:
+                        active_model_session = None
+                        for t in (model_task, stop_waiter, reconnect_waiter):
+                            if not t.done():
+                                t.cancel()
+                        await asyncio.gather(
+                            model_task, stop_waiter, reconnect_waiter, return_exceptions=True
+                        )
+            except Exception as connect_exc:
+                if not session_ready_sent and live_model_idx + 1 < len(live_models):
+                    next_model = live_models[live_model_idx + 1]
+                    logger.warning(
+                        "Live connect failed on %s (%s); falling back to %s",
+                        active_live_model,
+                        connect_exc,
+                        next_model,
                     )
-                finally:
-                    active_model_session = None
-                    for t in (model_task, stop_waiter, reconnect_waiter):
-                        if not t.done():
-                            t.cancel()
-                    await asyncio.gather(
-                        model_task, stop_waiter, reconnect_waiter, return_exceptions=True
-                    )
+                    live_model_idx += 1
+                    resumption_handle = None
+                    continue
+                raise
 
             if stop_event.is_set():
                 break

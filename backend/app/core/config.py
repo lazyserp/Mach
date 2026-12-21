@@ -24,10 +24,23 @@ class Settings:
             "GEMINI_PLANNER_FALLBACK_MODEL", "gemini-3.5-flash-lite"
         ).removeprefix("models/")
     )
+    gemini_planner_secondary_fallback_model: str = field(
+        default_factory=lambda: os.getenv(
+            "GEMINI_PLANNER_SECONDARY_FALLBACK_MODEL", "gemini-4-hydrogen"
+        ).removeprefix("models/")
+    )
     gemini_live_model: str = field(
         default_factory=lambda: os.getenv("GEMINI_LIVE_MODEL", "gemini-4-live").removeprefix(
             "models/"
         )
+    )
+    gemini_live_fallback_model: str = field(
+        default_factory=lambda: os.getenv(
+            "GEMINI_LIVE_FALLBACK_MODEL", "gemini-3.8-live"
+        ).removeprefix("models/")
+    )
+    gemini_request_timeout_ms: int = field(
+        default_factory=lambda: int(os.getenv("GEMINI_REQUEST_TIMEOUT_MS", "12000"))
     )
     gemini_decision_model: str = field(
         default_factory=lambda: os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-2").removeprefix(

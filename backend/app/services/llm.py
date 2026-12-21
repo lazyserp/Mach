@@ -50,30 +50,31 @@ def _is_transient_error(exc: Exception) -> bool:
 def get_gemini_client() -> genai.Client:
     if not settings.gemini_api_key:
         raise ValueError("GEMINI_API_KEY is not set in .env")
-    return genai.Client(api_key=settings.gemini_api_key)
+    return genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=settings.gemini_request_timeout_ms),
+    )
 
 
 def generate_json(prompt: str, schema: type[T], model: str | None = None) -> T:
     client = get_gemini_client()
     primary_model = model or settings.gemini_planner_model
-    fallback_model = settings.gemini_planner_fallback_model
+    fallback_candidates = [
+        settings.gemini_planner_fallback_model,
+        settings.gemini_planner_secondary_fallback_model,
+    ]
 
-    # Try primary model 5 times with progressive backoff on transient 503/429 errors,
-    # then fall back to gemini-3.5-flash-lite (2 attempts) if primary stays unavailable.
+    # Fail fast: try primary twice with short backoff, then immediately step through fallbacks
+    # so transient 503/429 spikes don't stall interview creation for 30-60+ seconds.
     attempt_plan: list[tuple[str, float]] = [
         (primary_model, 0.0),
-        (primary_model, 1.0),
-        (primary_model, 2.0),
-        (primary_model, 3.0),
-        (primary_model, 4.0),
+        (primary_model, 0.5),
     ]
-    if fallback_model and fallback_model != primary_model:
-        attempt_plan.extend(
-            [
-                (fallback_model, 0.5),
-                (fallback_model, 1.5),
-            ]
-        )
+    seen = {primary_model}
+    for candidate in fallback_candidates:
+        if candidate and candidate not in seen:
+            seen.add(candidate)
+            attempt_plan.append((candidate, 0.25))
 
     last_exc: Exception | None = None
     skip_model: str | None = None
@@ -113,7 +114,7 @@ def generate_json(prompt: str, schema: type[T], model: str | None = None) -> T:
 
     if last_exc and _is_transient_error(last_exc):
         raise UpstreamModelBusyError(
-            "AI planner is temporarily experiencing high demand. Please retry in a few seconds."
+            "Mach AI is temporarily busy due to high demand. Please retry in a few seconds."
         ) from last_exc
 
     assert last_exc is not None
