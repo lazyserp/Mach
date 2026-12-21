@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { id: 'how', label: 'How it works' },
   { id: 'features', label: 'Features' },
   { id: 'integrity', label: 'Integrity' },
-  { id: 'dossier', label: 'Dossier' },
+  { id: 'report', label: 'Report' },
   { id: 'faq', label: 'FAQ' },
 ];
 
@@ -34,7 +34,7 @@ const FORMAT_ROWS = [
     thirty: 'Tests trade-offs & ownership',
   },
   {
-    feature: 'Scoring & dossier',
+    feature: 'Scoring & report',
     ten: 'Rubric score + key quotes',
     thirty: 'Full rubric + verbatim evidence',
   },
@@ -48,11 +48,11 @@ const FORMAT_ROWS = [
 const FAQ_ITEMS = [
   {
     q: 'How do you handle bias, fairness, and compliance (EEOC, NYC Local Law 144, GDPR)?',
-    a: 'Every candidate for a role is evaluated against the same structured rubric you approve, using job-related evidence from their own words. Mach never makes an automated hire or reject decision. Humans always review dossiers. We support consent capture, data deletion requests, and structured audit logs to help your team meet EEOC, NYC Local Law 144, and GDPR obligations.',
+    a: 'Every candidate for a role is evaluated against the same structured rubric you approve, using job-related evidence from their own words. Mach never makes an automated hire or reject decision. Humans always review reports. We support consent capture, data deletion requests, and structured audit logs to help your team meet EEOC, NYC Local Law 144, and GDPR obligations.',
   },
   {
     q: 'Does Mach integrate with our ATS (Greenhouse, Lever, Ashby)?',
-    a: 'You can start immediately by sharing one Mach link per role from any ATS. Native webhook and API sync for Greenhouse, Lever, and Ashby are rolled out with pilot teams so dossiers and status updates flow directly onto candidate records.',
+    a: 'You can start immediately by sharing one Mach link per role from any ATS. Native webhook and API sync for Greenhouse, Lever, and Ashby are rolled out with pilot teams so reports and status updates flow directly onto candidate records.',
   },
   {
     q: 'Can candidates opt out of camera monitoring?',
@@ -60,7 +60,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How are scores calibrated / can we customize rubrics?',
-    a: 'Scores are calibrated against your specific role rubric, not a generic benchmark. Before sharing a link, you define the competencies, must-haves, and weights that matter for the role, and every dossier explains each score with verbatim quotes from the transcript.',
+    a: 'Scores are calibrated against your specific role rubric, not a generic benchmark. Before sharing a link, you define the competencies, must-haves, and weights that matter for the role, and every report explains each score with verbatim quotes from the transcript.',
   },
   {
     q: 'What happens to candidate video and audio data?',
@@ -174,7 +174,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
           <div className="lp-header-actions">
             <Link to={dashboardHref} className="lp-btn-ghost">
-              {user ? 'Go to dashboard' : 'Sign in'}
+              {user ? 'Go to dashboard' : 'Try it for free'}
             </Link>
             <a href="#demo" className="lp-btn-primary">
               Book a demo
@@ -226,7 +226,7 @@ export default function LandingPage({ user }: LandingPageProps) {
         </button>
         <div className="lp-mobile-menu-actions">
           <Link to={dashboardHref} className="lp-btn-ghost" onClick={() => setMobileMenuOpen(false)}>
-            {user ? 'Go to dashboard' : 'Sign in'}
+            {user ? 'Go to dashboard' : 'Try it for free'}
           </Link>
           <a href="#demo" className="lp-btn-primary" onClick={() => setMobileMenuOpen(false)}>
             Book a demo
@@ -242,7 +242,7 @@ export default function LandingPage({ user }: LandingPageProps) {
               <h1 className="lp-h1">The first round, handled</h1>
 
               <p className="lp-body lp-hero-sub">
-                One link per role. Live voice interviews with smart follow-ups and a scored dossier
+                One link per role. Live voice interviews with smart follow-ups and a scored report
               </p>
 
               <div className="lp-hero-cta">
@@ -373,7 +373,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
               <article className="lp-step-card">
                 <span className="lp-label lp-mono lp-step-num">03</span>
-                <h3 className="lp-h3">Review the scored dossier</h3>
+                <h3 className="lp-h3">Review the scored report</h3>
                 <p className="lp-body-sm" style={{ color: 'var(--lp-text-soft)' }}>
                   You get a scored PDF with verbatim quotes for every candidate, so your team spends
                   its time on the strongest ones.
@@ -611,8 +611,8 @@ export default function LandingPage({ user }: LandingPageProps) {
           </div>
         </section>
 
-        {/* === 7. THE DOSSIER === */}
-        <section id="dossier" className="lp-dossier-wrap">
+        {/* === 7. THE REPORT === */}
+        <section id="report" className="lp-dossier-wrap">
           <div className="lp-container">
             <div className="lp-dossier-sheet">
               <div className="lp-split">
@@ -625,11 +625,11 @@ export default function LandingPage({ user }: LandingPageProps) {
                 </div>
 
                 <div>
-                  <div className="lp-pdf-card" aria-label="Sample PDF candidate dossier">
+                  <div className="lp-pdf-card" aria-label="Sample PDF candidate report">
                     <div className="lp-pdf-head">
                       <div>
                         <p className="lp-label" style={{ color: '#525252' }}>
-                          Sample dossier PDF
+                          Sample report PDF
                         </p>
                         <h3 className="lp-h3" style={{ marginTop: 6, color: '#111111' }}>
                           Priya Raman
@@ -742,7 +742,7 @@ export default function LandingPage({ user }: LandingPageProps) {
               <div className="lp-split-copy">
                 <h2 className="lp-h2">Stop running the same intro call</h2>
                 <p className="lp-body" style={{ color: 'var(--lp-text-soft)' }}>
-                  We&rsquo;ll walk through a live interview and dossier for one of your own roles.
+                  We&rsquo;ll walk through a live interview and report for one of your own roles.
                 </p>
               </div>
 
@@ -877,41 +877,9 @@ export default function LandingPage({ user }: LandingPageProps) {
             </div>
 
             <div className="lp-footer-col">
-              <span className="lp-label lp-footer-heading">Trust &amp; Legal</span>
-              <a href="mailto:aman@trymach.dev?subject=Mach%20Security%20Overview" className="lp-footer-link">
-                Security
-              </a>
-              <a href="mailto:aman@trymach.dev?subject=Mach%20Privacy%20Policy" className="lp-footer-link">
-                Privacy Policy
-              </a>
-              <a href="mailto:aman@trymach.dev?subject=Mach%20DPA%20Request" className="lp-footer-link">
-                DPA
-              </a>
-              <a href="mailto:aman@trymach.dev?subject=Mach%20Terms%20of%20Service" className="lp-footer-link">
-                Terms
-              </a>
-            </div>
-
-            <div className="lp-footer-col">
-              <span className="lp-label lp-footer-heading">Connect</span>
+              <span className="lp-label lp-footer-heading">Contact</span>
               <a href="mailto:aman@trymach.dev" className="lp-footer-link">
-                Contact
-              </a>
-              <a
-                href="https://www.linkedin.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="lp-footer-link"
-              >
-                LinkedIn
-              </a>
-              <a
-                href="https://x.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="lp-footer-link"
-              >
-                X (Twitter)
+                aman@trymach.dev
               </a>
             </div>
           </div>
