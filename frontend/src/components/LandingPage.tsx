@@ -88,7 +88,7 @@ export default function LandingPage({ user }: LandingPageProps) {
               <h1 className="lp-h1">The first round, handled.</h1>
 
               <p className="lp-body lp-hero-sub">
-                Share one link per role. Mach holds a natural voice interview with every candidate,
+                Share one link per role. Mach holds a natural live interview with every candidate,
                 tailored to their resume, and sends your team a scored dossier so you only meet the
                 best ones.
               </p>
@@ -104,7 +104,7 @@ export default function LandingPage({ user }: LandingPageProps) {
             </div>
 
             {/* Live Interview UI Mockup */}
-            <div className="lp-hero-mockup" aria-label="Sample live Mach voice interview">
+            <div className="lp-hero-mockup" aria-label="Sample live Mach interview">
               <div className="lp-mockup-bar">
                 <span className="lp-body-sm" style={{ fontWeight: 500 }}>
                   Live interview | Senior Backend Engineer
@@ -199,7 +199,7 @@ export default function LandingPage({ user }: LandingPageProps) {
                 <span className="lp-label lp-mono lp-step-num">02</span>
                 <h3 className="lp-h3">Mach runs the interview</h3>
                 <p className="lp-body-sm" style={{ color: 'var(--lp-text-soft)' }}>
-                  Each candidate has a live voice conversation shaped by their own resume, with
+                  Each candidate has a live conversation shaped by their own resume, with
                   follow ups when an answer stays vague.
                 </p>
               </article>
@@ -682,7 +682,7 @@ export default function LandingPage({ user }: LandingPageProps) {
 
           <div className="lp-footer-right">
             <span className="lp-body-sm" style={{ color: 'var(--lp-text-muted)' }}>
-              Live voice AI interviews for first round screening.
+              Live AI interviews for first round screening.
             </span>
           </div>
         </div>
