@@ -33,15 +33,16 @@ Each candidate has a realistic, spoken interview that adapts to their background
 ---
 
 Previews:
-![alt text](image.png)
+<img width="1907" height="956" alt="image" src="https://github.com/user-attachments/assets/e4e48852-84a7-4f9b-b19b-7a0204925e29" />
 Interview configuration Dashboard
 
 
-![alt text](image-2.png)
+<img width="1917" height="1078" alt="image" src="https://github.com/user-attachments/assets/b6c4b4eb-0083-448c-90db-ec189367d819" />
 Live Interview with dynamic resume based probing
 
 
-![alt text](image-3.png)
+<img width="1917" height="961" alt="image" src="https://github.com/user-attachments/assets/498b3caa-2a4d-43d2-8b61-5a267d12c757" />
+
 Image Feedback
 
 
