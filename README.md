@@ -24,10 +24,10 @@ Each candidate has a realistic, spoken interview that adapts to their background
 
 ## Key Features
 
-- **Natural Live Voice Interviews:** Speaks with candidates in real time across multiple voices and languages, asking tailored follow-up questions based on their resume and responses.
-- **Flexible Formats (10 or 30 Minutes):** Use 10-minute interviews for fast initial screening, or 30-minute sessions for deeper project walkthroughs on senior roles.
+- **Natural Live Voice Interviews:** Speaks with candidates in real time across multiple voices and languages, asking tailored follow up questions based on their resume and responses.
+- **Flexible Formats (10 or 30 Minutes):** Use 10 minute interviews for fast initial screening, or 30 minute sessions for deeper project walkthroughs on senior roles.
 - **Evidence-Backed Reports & PDFs:** Every score is backed by verbatim quotes from the conversation, ready to read in the dashboard or download as a PDF.
-- **Optional Integrity Monitoring:** Can be turned on or off per role to provide helpful context notes for reviewers—never automatic rejections.
+- **Optional Integrity Monitoring:** Can be turned on or off per role to provide helpful context notes for reviewers never automatic rejections.
 - **Private by Design:** Each hiring team's roles, applicants, and reports stay strictly separated and accessible only to authorized reviewers.
 
 ---
